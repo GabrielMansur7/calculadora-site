@@ -358,7 +358,7 @@ window.dash=(()=>{
       </div>
       <div class="jm-tablebox">
         <table data-source="pm_view" data-row-key="id">
-          <thead><tr><th data-field="fundo">Fundo</th><th data-field="ativo">Ativo</th><th data-field="codigo" class="hide-sm">Código</th><th class="n" data-field="quantidade">Quantidade</th><th class="n" data-field="preco_medio">Preço médio</th><th class="n" data-field="preco">Preço atual</th><th class="n" data-field="variacao">Variação</th><th class="n" data-field="resultado">Resultado bruto (R$)</th><th class="n" data-field="ir">IR est. (R$)</th><th class="n" data-field="liquido">Líquido (R$)</th></tr></thead>
+          <thead><tr><th data-field="fundo">Fundo</th><th data-field="ativo">Ativo</th><th data-field="codigo" class="hide-sm">Código</th><th class="n" data-field="quantidade">Quantidade</th><th class="n" data-field="preco_medio">Preço médio</th><th class="n" data-field="preco">Preço atual</th><th class="n" data-field="valor">Valor atual (R$)</th><th class="n" data-field="variacao">Variação</th><th class="n" data-field="resultado">Resultado bruto (R$)</th><th class="n" data-field="ir">IR est. (R$)</th><th class="n" data-field="liquido">Líquido (R$)</th></tr></thead>
           <tbody data-draw="tb-pm"></tbody>
         </table>
       </div>
@@ -889,17 +889,31 @@ dash.draw('tb-pm', (tb) => {
   const d = dash.data('pm_view'); tb.replaceChildren();
   if (d.status !== 'ok') return;
   const q = (dash.params().busca_pm || '').toLowerCase();
-  d.data.filter((x) => !q || [x.fundo, x.ativo, x.codigo].join(' ').toLowerCase().includes(q)).forEach((x) => {
+  const rows = d.data.filter((x) => !q || [x.fundo, x.ativo, x.codigo].join(' ').toLowerCase().includes(q));
+  rows.forEach((x) => {
     const tr = document.createElement('tr'); tr.dataset.key = x.id;
     jmCell(tr, x.fundo);
     const a = jmCell(tr, x.ativo, 'wrap');
     if (x.pendente) { const b = document.createElement('span'); b.className = 'badge b-aviso'; b.textContent = 'preço médio provisório'; a.append(' ', b); }
     if (x.quantidade_mudou) { const b = document.createElement('span'); b.className = 'badge b-alerta'; b.textContent = 'quantidade mudou'; a.append(' ', b); }
-    jmCell(tr, x.codigo, 'hide-sm'); jmCell(tr, F.qty(x.quantidade), 'n'); jmCell(tr, F.price(x.preco_medio), 'n'); jmCell(tr, F.price(x.preco), 'n');
+    jmCell(tr, x.codigo, 'hide-sm'); jmCell(tr, F.qty(x.quantidade), 'n'); jmCell(tr, F.price(x.preco_medio), 'n'); jmCell(tr, F.price(x.preco), 'n'); jmCell(tr, F.money(x.valor), 'n');
     jmCell(tr, x.variacao == null ? '—' : (x.variacao > 0 ? '+' : '') + F.pct(x.variacao), 'n ' + ((x.variacao ?? 0) >= 0 ? 'pos' : 'neg'));
     jmCell(tr, F.money(x.resultado), 'n ' + (x.resultado >= 0 ? 'pos' : 'neg')); jmCell(tr, F.money(x.ir), 'n'); jmCell(tr, F.money(x.liquido), 'n ' + (x.liquido >= 0 ? 'pos' : 'neg'));
     tb.appendChild(tr);
   });
+  // com busca e mais de uma linha (ex.: o mesmo FII em vários fundos), mostra o total alocado
+  if (q && rows.length > 1) {
+    const t = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
+    const mesmoAtivo = new Set(rows.map((x) => x.codigo)).size === 1;
+    const qtd = t('quantidade'), custo = t('custo'), valor = t('valor'), res = t('resultado'), ir = t('ir'), liq = t('liquido');
+    const tr = document.createElement('tr'); tr.dataset.key = '_total'; tr.style.fontWeight = '700';
+    jmCell(tr, 'Total'); jmCell(tr, rows.length + ' posições', 'wrap'); jmCell(tr, mesmoAtivo ? rows[0].codigo : '', 'hide-sm');
+    jmCell(tr, mesmoAtivo ? F.qty(qtd) : '', 'n'); jmCell(tr, mesmoAtivo && qtd ? F.price(custo / qtd) : '', 'n'); jmCell(tr, mesmoAtivo && qtd ? F.price(valor / qtd) : '', 'n');
+    jmCell(tr, F.money(valor), 'n'); const v = custo > 0 ? valor / custo - 1 : null;
+    jmCell(tr, v == null ? '—' : (v > 0 ? '+' : '') + F.pct(v), 'n ' + ((v ?? 0) >= 0 ? 'pos' : 'neg'));
+    jmCell(tr, F.money(res), 'n ' + (res >= 0 ? 'pos' : 'neg')); jmCell(tr, F.money(ir), 'n'); jmCell(tr, F.money(liq), 'n ' + (liq >= 0 ? 'pos' : 'neg'));
+    tb.appendChild(tr);
+  }
 });
 
 /* conferência */
