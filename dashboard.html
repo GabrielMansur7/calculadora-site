@@ -165,6 +165,7 @@ window.dash=(()=>{
     <button class="jm-tab" role="tab" data-tab="historico" aria-selected="false">Histórico</button>
     <button class="jm-tab" role="tab" data-tab="cris" aria-selected="false">CRIs</button>
     <button class="jm-tab" role="tab" data-tab="investidos" aria-selected="false">Fundos investidos</button>
+    <button class="jm-tab" role="tab" data-tab="performance" aria-selected="false">Performance fee</button>
     <button class="jm-tab so-admin" role="tab" data-tab="conferencia" aria-selected="false">Conferência</button>
     <button class="jm-tab so-admin" role="tab" data-tab="importar" aria-selected="false">Importar carteiras</button>
   </nav>
@@ -362,6 +363,59 @@ window.dash=(()=>{
           <tbody data-draw="tb-pm"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- PERFORMANCE FEE -->
+  <section id="performance" data-page="performance" hidden>
+    <style>
+      .jm .pf-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:0.6rem 1rem;margin:0.75rem 0}
+      .jm .pf-form label{display:flex;flex-direction:column;gap:0.25rem;font-size:0.75rem;color:#03276F}
+      .jm .pf-form .jm-input{min-width:0;text-align:right}
+      .jm .pf-bar{display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center}
+      .jm .pf-btn{border:0;border-radius:0.5rem;padding:0.55rem 1rem;font-size:0.8rem;cursor:pointer;background:#F0F0F0;color:#03276F}
+      .jm .pf-btn.prim{background:#03276F;color:#FFFFFF}
+      .jm .pf-btn:disabled{opacity:0.5;cursor:default}
+      .jm .pf-msg{font-size:0.78rem;color:#737373;margin:0.6rem 0 0}
+    </style>
+    <div class="jm-kpis">
+      <div class="jm-kpi"><span class="lbl">Último semestre</span><span class="val" id="pf-k-ult">—</span><span class="note" id="pf-k-ult-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Acumulado</span><span class="val" id="pf-k-acum">—</span><span class="note" id="pf-k-acum-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Maior semestre</span><span class="val" id="pf-k-max">—</span><span class="note" id="pf-k-max-n"></span></div>
+    </div>
+    <div class="jm-card">
+      <h2>Performance fee por semestre</h2>
+      <p class="jm-note">Taxa de performance apurada em cada semestre, por fundo, em R$. Atualizada quando o semestre fecha.</p>
+      <div class="jm-legend" id="pf-legenda"></div>
+      <div class="jm-chart jm-chart-sm" data-draw="pf-chart"></div>
+    </div>
+    <div class="jm-card">
+      <h2>Por fundo e semestre (R$)</h2>
+      <p class="jm-note">"–" indica semestre sem performance; célula vazia, fundo sem lançamento naquele semestre.</p>
+      <div class="jm-tablebox short"><table>
+        <thead data-draw="pf-thead"></thead>
+        <tbody data-draw="pf-tbody"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card so-admin" id="pf-admin">
+      <h2>Lançar semestre</h2>
+      <p class="jm-note">Visível só para a gestão. Escolha o semestre, preencha os valores por fundo e salve. Deixe em branco o fundo que não tem lançamento; use 0 para semestre sem performance. Escolher um semestre já lançado carrega os valores para edição. Também dá para importar a tabela "Performance Fee" direto da planilha de Histórico de Alocação.</p>
+      <div class="pf-bar">
+        <label class="muted" style="font-size:0.75rem">Ano <input class="jm-input" id="pf-ano" type="number" min="2015" max="2100" style="min-width:6rem;width:6rem"></label>
+        <select class="jm-sel" id="pf-sem" aria-label="Semestre" style="min-width:9rem"><option value="1">1º semestre</option><option value="2">2º semestre</option></select>
+        <span class="muted" id="pf-situacao" style="font-size:0.75rem"></span>
+      </div>
+      <div class="pf-form" id="pf-campos"></div>
+      <div class="pf-bar">
+        <input class="jm-input" id="pf-novo" placeholder="Adicionar fundo (ex.: MCEQ2)" style="min-width:14rem">
+        <button class="pf-btn" id="pf-add" type="button">Adicionar fundo</button>
+      </div>
+      <div class="pf-bar" style="margin-top:1rem">
+        <button class="pf-btn prim" id="pf-salvar" type="button">Salvar semestre</button>
+        <button class="pf-btn" id="pf-xlsx-btn" type="button">Importar da planilha</button><input type="file" id="pf-xlsx" accept=".xlsx,.xlsm,.xls" hidden>
+        <button class="pf-btn" id="pf-excluir" type="button">Excluir semestre</button>
+      </div>
+      <p class="pf-msg" id="pf-msg"></p>
     </div>
   </section>
 
@@ -707,7 +761,7 @@ const jmTabs = () => {
 };
 document.querySelectorAll('.jm [data-tab]').forEach((b) => b.addEventListener('click', () => { dash.setParams({aba: b.dataset.tab}); dash.setLink(b.dataset.tab); }));
 const jmAnchor = location.hash.slice(1);
-if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
+if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
 dash.onData(jmTabs);
 document.querySelectorAll('.jm .jm-busca-cri').forEach((i) => i.addEventListener('input', () => dash.setParams({busca_cri: i.value || null})));
 document.querySelectorAll('.jm .jm-idx').forEach((i) => i.addEventListener('change', () => dash.setParams({idx: i.value || null})));
@@ -1785,7 +1839,7 @@ async function loginSupabase(){
   fecharLogin();
   const email=(session&&session.user&&session.user.email||'').toLowerCase();
   $('who').textContent=email;
-  window.__admin=ADMINS.includes(email);
+  window.__admin=ADMINS.includes(email); window.__email=email;
   document.body.classList.toggle('is-admin', window.__admin);
   $('btnSair').onclick=async()=>{ await sb.auth.signOut(); location.reload(); };
   return makeDb();
@@ -1806,13 +1860,14 @@ function cadastroDaCalculadora(rows){
 }
 async function carregar(){
   $('status').textContent='Carregando dados…';
-  const [docs, cris]=await Promise.all([lerColecao('dash'), lerColecao('cris')]);
+  const [docs, cris, perf]=await Promise.all([lerColecao('dash'), lerColecao('cris'), lerColecao('perf_fee').catch(()=>[])]);
   const partes={}; let meta=null;
   docs.forEach(r=>{ const d=r.data||{}; if(r.id==='_meta'){ meta=d; return; } if(!d.ds) return; (partes[d.ds]=partes[d.ds]||[]).push(d); });
   const map={};
   for(const [k,ps] of Object.entries(partes)) map[k]=ps.sort((a,b)=>a.parte-b.parte).flatMap(p=>p.rows||[]);
   map.cadastro_cris=cadastroDaCalculadora(cris);
   if(!map.notas) map.notas=[];
+  map.perf_fee=perf.map(r=>r.data).filter(d=>d&&d.sem);
   window.__dash={map, meta, cris:cris.map(r=>r.data)};   // usado pela aba "Importar carteiras"
   const faltam=['fundos','composicao','cris_carteira','posicoes','precos_medios','maua_report','pu_curva','hist_fundos','hist_cris','hist_composicao','hist_posicoes'].filter(k=>!map[k]);
   dash.setData(map);
@@ -1848,6 +1903,196 @@ async function importarDados(ev){
   $('fileImport').onchange=importarDados;
   $('btnReload').onclick=()=>carregar().catch(e=>{ $('status').textContent='Erro ao carregar: '+(e.message||e); });
   try{ await carregar(); }catch(e){ $('status').textContent='Erro ao carregar: '+(e.message||e); }
+})();
+</script>
+<script>
+/* ---------- Performance fee ---------- */
+(function () {
+  const F = window.jmf;
+  const ORDEM = ['MCHF', 'MCCE', 'MCRE', 'MCCI', 'Liquidez 180', 'MPD'];
+  const CORES = ['#03276F', '#00663C', '#1B3EA7', '#00D6FF', '#949494', '#00FA52', '#BFBFBF', '#737373'];
+  const el = (id) => document.getElementById(id);
+  const semLabel = (s) => s.slice(5) + 'º sem ' + s.slice(0, 4);
+  const semId = (ano, sem) => ano + '-' + sem;
+  const dados = () => { const d = dash.data('perf_fee'); return d.status === 'ok' ? d.data.slice().sort((a, b) => a.sem.localeCompare(b.sem)) : []; };
+  const fundosDe = (rows) => {
+    const set = new Set(); rows.forEach((r) => Object.keys(r.valores || {}).forEach((f) => set.add(f)));
+    const ext = [...set].filter((f) => !ORDEM.includes(f)).sort();
+    return ORDEM.filter((f) => set.has(f)).concat(ext);
+  };
+  const total = (r) => Object.values(r.valores || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  const cel = (v) => v == null ? '' : (Number(v) === 0 ? '–' : F.money(v));
+  const mi = (v) => F.big(v);
+
+  // indicadores
+  dash.onData(() => {
+    const rows = dados(); if (!rows.length) return;
+    const tots = rows.map((r) => ({sem: r.sem, v: total(r)}));
+    const ult = tots[tots.length - 1], acum = tots.reduce((a, t) => a + t.v, 0), max = tots.reduce((a, t) => t.v > a.v ? t : a, tots[0]);
+    el('pf-k-ult').textContent = mi(ult.v); el('pf-k-ult-n').textContent = semLabel(ult.sem);
+    el('pf-k-acum').textContent = mi(acum); el('pf-k-acum-n').textContent = 'desde o ' + semLabel(tots[0].sem) + ' · ' + tots.length + ' semestres';
+    el('pf-k-max').textContent = mi(max.v); el('pf-k-max-n').textContent = semLabel(max.sem);
+    const fs = fundosDe(rows), leg = el('pf-legenda'); leg.replaceChildren();
+    fs.forEach((f, i) => { const s = document.createElement('span'); const c = document.createElement('i'); c.style.background = CORES[i % CORES.length]; s.append(c, f); leg.appendChild(s); });
+  });
+
+  // gráfico: barras empilhadas por fundo
+  dash.draw('pf-chart', (box) => {
+    box.replaceChildren();
+    const rows = dados(); if (!rows.length) return;
+    const fs = fundosDe(rows);
+    const data = rows.map((r) => { const o = {sem: r.sem}; fs.forEach((f) => { o[f] = Math.max(Number(r.valores[f]) || 0, 0); }); o._t = total(r); return o; });
+    const W = Math.max(box.clientWidth, 280), H = 250, m = {t: 22, r: 8, b: 26, l: 70};
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Performance fee por semestre');
+    const x = d3.scaleBand(data.map((d) => d.sem), [m.l, W - m.r]).padding(0.35);
+    const y = d3.scaleLinear([0, d3.max(data, (d) => d._t) || 1], [H - m.b, m.t]).nice();
+    svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (t) => y(t)).attr('y2', (t) => y(t)).attr('stroke', '#BFBFBF').attr('stroke-opacity', 0.5);
+    svg.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x', m.l - 8).attr('y', (t) => y(t)).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', '#949494').text((t) => t === 0 ? '0' : mi(t));
+    const tip = d3.select(box).append('div').attr('class', 'jm-tip').style('display', 'none');
+    const st = d3.stack().keys(fs)(data);
+    svg.append('g').selectAll('g').data(st).join('g').attr('fill', (s, i) => CORES[i % CORES.length]).selectAll('rect').data((s) => s.map((v) => ({key: s.key, v}))).join('rect')
+      .attr('x', (p) => x(p.v.data.sem)).attr('width', x.bandwidth()).attr('y', (p) => y(p.v[1])).attr('height', (p) => Math.max(0, y(p.v[0]) - y(p.v[1])))
+      .on('mousemove', (ev, p) => {
+        const [px, py] = d3.pointer(ev, box);
+        tip.style('display', null).text(semLabel(p.v.data.sem) + ' · ' + p.key + ': R$ ' + F.money(p.v[1] - p.v[0]));
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.min(Math.max(px - tw / 2, 0), box.clientWidth - tw) + 'px').style('top', (py - 34) + 'px');
+      }).on('mouseleave', () => tip.style('display', 'none'));
+    svg.append('g').selectAll('text').data(data).join('text').attr('x', (d) => x(d.sem) + x.bandwidth() / 2).attr('y', (d) => y(d._t) - 6).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', '#03276F').text((d) => d._t ? mi(d._t) : '–');
+    svg.append('g').selectAll('text').data(data).join('text').attr('x', (d) => x(d.sem) + x.bandwidth() / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', '#737373').text((d) => semLabel(d.sem));
+  });
+
+  // tabela
+  dash.draw('pf-thead', (th) => {
+    th.replaceChildren(); const rows = dados(); if (!rows.length) return;
+    const tr = document.createElement('tr');
+    const h = (t, c) => { const e = document.createElement('th'); e.textContent = t; if (c) e.className = c; tr.appendChild(e); };
+    h('Fundo'); rows.forEach((r) => h(semLabel(r.sem), 'n')); h('Acumulado', 'n'); th.appendChild(tr);
+  });
+  dash.draw('pf-tbody', (tb) => {
+    tb.replaceChildren(); const rows = dados();
+    if (!rows.length) { const tr = document.createElement('tr'); jmCell(tr, 'Nenhum semestre lançado ainda.', 'muted'); tb.appendChild(tr); return; }
+    fundosDe(rows).forEach((f) => {
+      const tr = document.createElement('tr'); jmCell(tr, f);
+      let a = 0, tem = false;
+      rows.forEach((r) => { const v = r.valores[f]; if (v != null) { a += Number(v) || 0; tem = true; } jmCell(tr, cel(v), 'n'); });
+      jmCell(tr, tem ? cel(a) : '', 'n'); tb.appendChild(tr);
+    });
+    const tr = document.createElement('tr'); tr.className = 'tot'; jmCell(tr, 'Total');
+    let a = 0; rows.forEach((r) => { const t = total(r); a += t; jmCell(tr, cel(t), 'n'); }); jmCell(tr, cel(a), 'n'); tb.appendChild(tr);
+  });
+
+  /* ----- lançamento (só gestão) ----- */
+  const num = (s) => {
+    s = String(s ?? '').trim().replace(/^R\$\s*/, '');
+    if (!s) return null; if (s === '-' || s === '–') return 0;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    const n = Number(s); return isFinite(n) ? n : NaN;
+  };
+  const fmtIn = (v) => v == null ? '' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  let extras = [];
+  const msg = (t) => { el('pf-msg').textContent = t || ''; };
+  function campos() {
+    const ano = el('pf-ano').value, sem = el('pf-sem').value, id = semId(ano, sem);
+    const rows = dados(), atual = rows.find((r) => r.sem === id);
+    const fs = fundosDe(rows); extras.forEach((f) => { if (!fs.includes(f)) fs.push(f); });
+    if (!fs.length) ORDEM.forEach((f) => fs.push(f));
+    const box = el('pf-campos'); box.replaceChildren();
+    fs.forEach((f) => {
+      const l = document.createElement('label'); l.textContent = f;
+      const i = document.createElement('input'); i.className = 'jm-input'; i.dataset.fundo = f; i.inputMode = 'decimal'; i.placeholder = 'sem lançamento';
+      i.value = atual ? fmtIn(atual.valores[f]) : '';
+      l.appendChild(i); box.appendChild(l);
+    });
+    el('pf-situacao').textContent = atual ? 'Já lançado' + (atual.atualizadoEm ? ' em ' + new Date(atual.atualizadoEm).toLocaleDateString('pt-BR') : '') + (atual.atualizadoPor ? ' por ' + atual.atualizadoPor : '') + ' · editando' : 'Semestre novo';
+    el('pf-excluir').disabled = !atual;
+  }
+  async function gravar(id, valores) {
+    const now = new Date().toISOString();
+    const {error} = await sb.from('docs').upsert({collection: 'perf_fee', id, data: {sem: id, valores, atualizadoEm: now, atualizadoPor: window.__email || ''}, updated_at: now});
+    if (error) throw error;
+  }
+  function atualizarTela(rowsNovos) {
+    const map = window.__dash && window.__dash.map; if (!map) return;
+    map.perf_fee = rowsNovos; dash.setData(map); campos();
+  }
+  async function salvar() {
+    const id = semId(el('pf-ano').value, el('pf-sem').value);
+    if (!/^\d{4}-[12]$/.test(id)) { msg('Informe o ano com 4 dígitos.'); return; }
+    const valores = {}; let erro = null;
+    el('pf-campos').querySelectorAll('input').forEach((i) => { const v = num(i.value); if (Number.isNaN(v)) erro = i.dataset.fundo; else if (v != null) valores[i.dataset.fundo] = v; });
+    if (erro) { msg('Valor inválido em ' + erro + '.'); return; }
+    if (!Object.keys(valores).length) { msg('Preencha ao menos um fundo.'); return; }
+    const existe = dados().some((r) => r.sem === id);
+    if (existe && !confirm('Substituir os valores já lançados do ' + semLabel(id) + '?')) return;
+    el('pf-salvar').disabled = true; msg('Salvando…');
+    try {
+      await gravar(id, valores);
+      atualizarTela(dados().filter((r) => r.sem !== id).concat([{sem: id, valores, atualizadoEm: new Date().toISOString(), atualizadoPor: window.__email}]));
+      msg(semLabel(id) + ' salvo.'); extras = [];
+    } catch (e) { msg('Erro ao salvar: ' + (e.message || e)); }
+    el('pf-salvar').disabled = false;
+  }
+  async function excluir() {
+    const id = semId(el('pf-ano').value, el('pf-sem').value);
+    if (!confirm('Excluir o lançamento do ' + semLabel(id) + '?')) return;
+    try {
+      const {error} = await sb.from('docs').delete().eq('collection', 'perf_fee').eq('id', id); if (error) throw error;
+      atualizarTela(dados().filter((r) => r.sem !== id)); msg(semLabel(id) + ' excluído.');
+    } catch (e) { msg('Erro ao excluir: ' + (e.message || e)); }
+  }
+  // lê a tabela "Performance Fee" da planilha (cabeçalho "1o Sem 2023"…, um fundo por linha, até "Total")
+  async function importarXlsx(ev) {
+    const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    msg('Lendo ' + f.name + '…');
+    try {
+      const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+      let achou = null;
+      for (const nome of wb.SheetNames) {
+        const ws = wb.Sheets[nome]; if (!ws['!ref']) continue;
+        const aoa = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null});
+        for (let r = 0; r < aoa.length && !achou; r++) for (let c = 0; c < (aoa[r] || []).length; c++) {
+          if (String(aoa[r][c] ?? '').trim().toLowerCase() === 'performance fee') { achou = {aoa, r, c}; break; }
+        }
+        if (achou) break;
+      }
+      if (!achou) { msg('Não encontrei a célula "Performance Fee" na planilha.'); return; }
+      const {aoa, r, c} = achou, cab = aoa[r], cols = [];
+      for (let j = c + 1; j < cab.length; j++) {
+        const m = /([12])\s*[oº°ª]?\s*sem[a-z]*\.?\s*(\d{4})/i.exec(String(cab[j] ?? '')); if (m) cols.push({j, id: m[2] + '-' + m[1]});
+      }
+      if (!cols.length) { msg('Não encontrei os semestres no cabeçalho.'); return; }
+      const porSem = Object.fromEntries(cols.map((k) => [k.id, {}]));
+      for (let i = r + 1; i < aoa.length; i++) {
+        const fundo = String((aoa[i] || [])[c] ?? '').trim();
+        if (!fundo) continue; if (/^total/i.test(fundo)) break;
+        cols.forEach((k) => { const v = aoa[i][k.j]; const n = typeof v === 'number' ? v : num(v); if (n != null && !Number.isNaN(n)) porSem[k.id][fundo] = Math.round(n * 100) / 100; });
+      }
+      const ids = Object.keys(porSem).filter((k) => Object.keys(porSem[k]).length).sort();
+      const subst = ids.filter((k) => dados().some((x) => x.sem === k));
+      if (!confirm('Gravar ' + ids.length + ' semestres (' + ids.map(semLabel).join(', ') + ')?' + (subst.length ? '\n' + subst.length + ' já existem e serão substituídos.' : ''))) { msg(''); return; }
+      msg('Gravando…');
+      for (const k of ids) await gravar(k, porSem[k]);
+      const now = new Date().toISOString();
+      atualizarTela(dados().filter((x) => !ids.includes(x.sem)).concat(ids.map((k) => ({sem: k, valores: porSem[k], atualizadoEm: now, atualizadoPor: window.__email}))));
+      msg(ids.length + ' semestres importados de ' + f.name + '.');
+    } catch (e) { msg('Erro ao importar: ' + (e.message || e)); }
+  }
+  // preenche o formulário uma vez, quando os dados chegam (depois só ao trocar o semestre)
+  let pronto = false;
+  dash.onData(() => {
+    if (pronto || !window.__admin || dash.data('perf_fee').status !== 'ok') return;
+    pronto = true;
+    const rows = dados(), hoje = new Date();
+    // sugere o semestre seguinte ao último lançado; sem nada lançado, o último semestre fechado
+    let ano = hoje.getFullYear(), sem = hoje.getMonth() < 6 ? 2 : 1; if (sem === 2) ano--;
+    if (rows.length) { const u = rows[rows.length - 1].sem; ano = +u.slice(0, 4); sem = +u.slice(5); if (sem === 1) sem = 2; else { sem = 1; ano++; } }
+    el('pf-ano').value = ano; el('pf-sem').value = String(sem); campos();
+    el('pf-ano').addEventListener('change', campos); el('pf-sem').addEventListener('change', campos);
+    el('pf-add').onclick = () => { const n = el('pf-novo').value.trim(); if (!n) return; if (!extras.includes(n)) extras.push(n); el('pf-novo').value = ''; const vals = {}; el('pf-campos').querySelectorAll('input').forEach((i) => { vals[i.dataset.fundo] = i.value; }); campos(); el('pf-campos').querySelectorAll('input').forEach((i) => { if (i.dataset.fundo in vals) i.value = vals[i.dataset.fundo]; }); };
+    el('pf-salvar').onclick = salvar; el('pf-excluir').onclick = excluir;
+    el('pf-xlsx-btn').onclick = () => el('pf-xlsx').click(); el('pf-xlsx').onchange = importarXlsx;
+  });
 })();
 </script>
 
