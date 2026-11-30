@@ -12,6 +12,14 @@
 </style>
 <style>
 body:not(.is-admin) .so-admin{display:none!important}
+.jm .pf-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:0.6rem 1rem;margin:0.75rem 0}
+.jm .pf-form label{display:flex;flex-direction:column;gap:0.25rem;font-size:0.75rem;color:#03276F}
+.jm .pf-form .jm-input{min-width:0;text-align:right}
+.jm .pf-bar{display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center}
+.jm .pf-btn{border:0;border-radius:0.5rem;padding:0.55rem 1rem;font-size:0.8rem;cursor:pointer;background:#F0F0F0;color:#03276F}
+.jm .pf-btn.prim{background:#03276F;color:#FFFFFF}
+.jm .pf-btn:disabled{opacity:0.5;cursor:default}
+.jm .pf-msg{font-size:0.78rem;color:#737373;margin:0.6rem 0 0}
 .topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .who{font-size:.75rem;color:var(--jm-gray-medium)}
 .btn-sm{padding:.3rem .7rem;font-size:.75rem}
@@ -165,6 +173,7 @@ window.dash=(()=>{
     <button class="jm-tab" role="tab" data-tab="historico" aria-selected="false">Histórico</button>
     <button class="jm-tab" role="tab" data-tab="cris" aria-selected="false">CRIs</button>
     <button class="jm-tab" role="tab" data-tab="investidos" aria-selected="false">Fundos investidos</button>
+    <button class="jm-tab" role="tab" data-tab="alocacoes" aria-selected="false">Histórico de investimentos</button>
     <button class="jm-tab" role="tab" data-tab="performance" aria-selected="false">Performance fee</button>
     <button class="jm-tab so-admin" role="tab" data-tab="conferencia" aria-selected="false">Conferência</button>
     <button class="jm-tab so-admin" role="tab" data-tab="importar" aria-selected="false">Importar carteiras</button>
@@ -366,18 +375,57 @@ window.dash=(()=>{
     </div>
   </section>
 
+  <!-- HISTÓRICO DE INVESTIMENTOS -->
+  <section id="alocacoes" data-page="alocacoes" hidden>
+    <div class="jm-card">
+      <h2>Histórico de investimentos</h2>
+      <p class="jm-note" id="hi-fonte">Novas alocações de cada fundo, operação por operação: o que foi comprado, quanto, a que taxa e quando.</p>
+      <div class="jm-filters">
+        <label>Fundo <select class="jm-sel" id="hi-fundo"></select></label>
+        <label>Instrumento <select class="jm-sel" id="hi-instr"></select></label>
+        <label>Período <select class="jm-sel" id="hi-per" style="min-width:8rem"><option value="tudo">Tudo</option><option value="ano">Ano</option><option value="sem">Semestre</option><option value="mes">Mês</option></select></label>
+        <select class="jm-sel" id="hi-val" aria-label="Escolher período" hidden></select>
+        <input class="jm-input" id="hi-busca" type="search" placeholder="Buscar ativo ou código" aria-label="Buscar ativo ou código">
+        <button class="tbtn" id="hi-limpar" type="button">Limpar filtros</button>
+      </div>
+    </div>
+    <div class="jm-kpis">
+      <div class="jm-kpi"><span class="lbl">Total investido</span><span class="val" id="hi-k-tot">—</span><span class="note" id="hi-k-tot-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Operações</span><span class="val" id="hi-k-n">—</span><span class="note" id="hi-k-n-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">CRIs IPCA · taxa média</span><span class="val" id="hi-k-ipca">—</span><span class="note" id="hi-k-ipca-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">CRIs CDI · spread médio</span><span class="val" id="hi-k-cdi">—</span><span class="note" id="hi-k-cdi-n"></span></div>
+    </div>
+    <div class="jm-card">
+      <h2>Alocação por mês</h2>
+      <p class="jm-note">Montante investido em cada mês, por tipo de ativo, dentro dos filtros escolhidos.</p>
+      <div class="jm-legend" id="hi-legenda"></div>
+      <div class="jm-chart jm-chart-sm" data-draw="hi-chart"></div>
+    </div>
+    <div class="jm-card">
+      <h2>Por fundo e ano (R$)</h2>
+      <p class="jm-note">Soma das alocações de cada fundo por ano. Respeita os filtros de fundo, instrumento e busca; o período não se aplica aqui.</p>
+      <div class="jm-tablebox short"><table><thead data-draw="hi-piv-h"></thead><tbody data-draw="hi-piv-b"></tbody></table></div>
+    </div>
+    <div class="jm-card">
+      <h2>Operações</h2>
+      <p class="jm-note">Uma linha por alocação, da mais recente para a mais antiga. Taxa: IPCA + taxa real ou CDI + spread, como registrado na compra.</p>
+      <div class="jm-tablebox"><table>
+        <thead><tr><th>Mês</th><th>Fundo</th><th>Investimento</th><th>Instrumento</th><th class="hide-sm">Código IF</th><th class="n">Quantidade</th><th class="n">Montante (R$)</th><th class="n">Taxa</th></tr></thead>
+        <tbody data-draw="hi-ops"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card so-admin">
+      <h2>Atualizar a base</h2>
+      <p class="jm-note">Visível só para a gestão. Importe a planilha de Histórico de Alocação: a aba "Base de Dados" substitui a base inteira do site (o Excel continua sendo a fonte). "MCEQ" é tratado como MCEQ11 e "MCRE" como MCRE11.</p>
+      <div class="pf-bar">
+        <button class="pf-btn prim" id="hi-xlsx-btn" type="button">Importar da planilha</button><input type="file" id="hi-xlsx" accept=".xlsx,.xlsm,.xls" hidden>
+      </div>
+      <p class="pf-msg" id="hi-msg"></p>
+    </div>
+  </section>
+
   <!-- PERFORMANCE FEE -->
   <section id="performance" data-page="performance" hidden>
-    <style>
-      .jm .pf-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:0.6rem 1rem;margin:0.75rem 0}
-      .jm .pf-form label{display:flex;flex-direction:column;gap:0.25rem;font-size:0.75rem;color:#03276F}
-      .jm .pf-form .jm-input{min-width:0;text-align:right}
-      .jm .pf-bar{display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center}
-      .jm .pf-btn{border:0;border-radius:0.5rem;padding:0.55rem 1rem;font-size:0.8rem;cursor:pointer;background:#F0F0F0;color:#03276F}
-      .jm .pf-btn.prim{background:#03276F;color:#FFFFFF}
-      .jm .pf-btn:disabled{opacity:0.5;cursor:default}
-      .jm .pf-msg{font-size:0.78rem;color:#737373;margin:0.6rem 0 0}
-    </style>
     <div class="jm-kpis">
       <div class="jm-kpi"><span class="lbl">Último semestre fechado</span><span class="val" id="pf-k-ult">—</span><span class="note" id="pf-k-ult-n"></span></div>
       <div class="jm-kpi"><span class="lbl">Acumulado</span><span class="val" id="pf-k-acum">—</span><span class="note" id="pf-k-acum-n"></span></div>
@@ -764,7 +812,7 @@ const jmTabs = () => {
 };
 document.querySelectorAll('.jm [data-tab]').forEach((b) => b.addEventListener('click', () => { dash.setParams({aba: b.dataset.tab}); dash.setLink(b.dataset.tab); }));
 const jmAnchor = location.hash.slice(1);
-if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
+if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'alocacoes', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
 dash.onData(jmTabs);
 document.querySelectorAll('.jm .jm-busca-cri').forEach((i) => i.addEventListener('input', () => dash.setParams({busca_cri: i.value || null})));
 document.querySelectorAll('.jm .jm-idx').forEach((i) => i.addEventListener('change', () => dash.setParams({idx: i.value || null})));
@@ -1863,7 +1911,7 @@ function cadastroDaCalculadora(rows){
 }
 async function carregar(){
   $('status').textContent='Carregando dados…';
-  const [docs, cris, perf]=await Promise.all([lerColecao('dash'), lerColecao('cris'), lerColecao('perf_fee').catch(()=>[])]);
+  const [docs, cris, perf, aloc]=await Promise.all([lerColecao('dash'), lerColecao('cris'), lerColecao('perf_fee').catch(()=>[]), lerColecao('aloc').catch(()=>[])]);
   const partes={}; let meta=null;
   docs.forEach(r=>{ const d=r.data||{}; if(r.id==='_meta'){ meta=d; return; } if(!d.ds) return; (partes[d.ds]=partes[d.ds]||[]).push(d); });
   const map={};
@@ -1871,6 +1919,8 @@ async function carregar(){
   map.cadastro_cris=cadastroDaCalculadora(cris);
   if(!map.notas) map.notas=[];
   map.perf_fee=perf.map(r=>r.data).filter(d=>d&&d.sem);
+  map.aloc=aloc.filter(r=>r.id!=='_meta').flatMap(r=>(r.data&&r.data.rows)||[]);
+  window.__alocMeta=(aloc.find(r=>r.id==='_meta')||{}).data||null;
   window.__dash={map, meta, cris:cris.map(r=>r.data)};   // usado pela aba "Importar carteiras"
   const faltam=['fundos','composicao','cris_carteira','posicoes','precos_medios','maua_report','pu_curva','hist_fundos','hist_cris','hist_composicao','hist_posicoes'].filter(k=>!map[k]);
   dash.setData(map);
@@ -1906,6 +1956,202 @@ async function importarDados(ev){
   $('fileImport').onchange=importarDados;
   $('btnReload').onclick=()=>carregar().catch(e=>{ $('status').textContent='Erro ao carregar: '+(e.message||e); });
   try{ await carregar(); }catch(e){ $('status').textContent='Erro ao carregar: '+(e.message||e); }
+})();
+</script>
+<script>
+/* ---------- Histórico de investimentos ---------- */
+(function () {
+  const F = window.jmf;
+  const el = (id) => document.getElementById(id);
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesLabel = (m) => MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
+  const semDe = (m) => m.slice(0, 4) + '-' + (+m.slice(5, 7) <= 6 ? 1 : 2);
+  const semLabel = (s) => s.slice(5) + 'º sem ' + s.slice(0, 4);
+  const GRUPOS = [['CRI', '#03276F'], ['FII', '#00663C'], ['Imóveis', '#1B3EA7'], ['Outros', '#949494']];
+  const grupo = (i) => i === 'CRI' ? 'CRI' : i === 'FII' ? 'FII' : ['Imóvel', 'Lajes Corporativas', 'Galpão Logístico'].includes(i) ? 'Imóveis' : 'Outros';
+  const ALIAS = {MCEQ: 'MCEQ11', MCRE: 'MCRE11'};
+  const n2 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const taxaTxt = (r) => r.t == null ? '—' : (r.x ? r.x + ' + ' : '') + n2.format(r.t * 100) + '%';
+  const todas = () => { const d = dash.data('aloc'); return d.status === 'ok' ? d.data : []; };
+  const P = () => dash.params();
+  function filtrar(rows, semPeriodo) {
+    const p = P(), q = (p.hi_busca || '').toLowerCase();
+    return rows.filter((r) => (!p.hi_fundo || r.f === p.hi_fundo) && (!p.hi_instr || r.i === p.hi_instr)
+      && (!q || (r.a + ' ' + r.c).toLowerCase().includes(q))
+      && (semPeriodo || !p.hi_per || p.hi_per === 'tudo' || !p.hi_val
+        || (p.hi_per === 'ano' && r.m.slice(0, 4) === p.hi_val) || (p.hi_per === 'sem' && semDe(r.m) === p.hi_val) || (p.hi_per === 'mes' && r.m === p.hi_val)));
+  }
+  const media = (rows, idx) => {
+    const ok = rows.filter((r) => r.i === 'CRI' && r.x === idx && r.t != null && r.v > 0);
+    const v = ok.reduce((a, r) => a + r.v, 0);
+    return ok.length ? {t: ok.reduce((a, r) => a + r.t * r.v, 0) / v, n: ok.length, v} : null;
+  };
+  const opts = (sel, lista, atual, vazio) => {
+    const chave = JSON.stringify([vazio, lista]);
+    if (sel._k !== chave) { sel.replaceChildren(); if (vazio) sel.append(new Option(vazio, '')); lista.forEach(([v, t]) => sel.append(new Option(t, v))); sel._k = chave; }
+    sel.value = atual || '';
+  };
+
+  // filtros, indicadores e legenda
+  dash.onData(() => {
+    const rows = todas(), p = P();
+    const fundos = [...new Set(rows.map((r) => r.f))].sort(), instr = [...new Set(rows.map((r) => r.i))].sort();
+    opts(el('hi-fundo'), fundos.map((f) => [f, f]), p.hi_fundo, 'Todos');
+    opts(el('hi-instr'), instr.map((f) => [f, f]), p.hi_instr, 'Todos');
+    el('hi-per').value = p.hi_per || 'tudo';
+    const per = p.hi_per || 'tudo', vs = el('hi-val'); vs.hidden = per === 'tudo';
+    if (per !== 'tudo') {
+      const chaves = [...new Set(rows.map((r) => per === 'ano' ? r.m.slice(0, 4) : per === 'sem' ? semDe(r.m) : r.m))].sort().reverse();
+      opts(vs, chaves.map((k) => [k, per === 'ano' ? k : per === 'sem' ? semLabel(k) : mesLabel(k)]), p.hi_val);
+      if (!p.hi_val && chaves.length) { dash.setParams({hi_val: chaves[0]}); return; }
+    }
+    if (document.activeElement !== el('hi-busca')) el('hi-busca').value = p.hi_busca || '';
+    const meta = window.__alocMeta;
+    const ult = rows.reduce((a, r) => r.m > a ? r.m : a, '');
+    el('hi-fonte').textContent = 'Novas alocações de cada fundo, operação por operação: o que foi comprado, quanto, a que taxa e quando.' + (ult ? ' Base até ' + mesLabel(ult) + (meta && meta.importadoEm ? ', importada em ' + new Date(meta.importadoEm).toLocaleDateString('pt-BR') : '') + '.' : ' Base ainda não importada.');
+    const f = filtrar(rows), tot = f.reduce((a, r) => a + r.v, 0);
+    el('hi-k-tot').textContent = f.length ? F.big(tot) : '—';
+    el('hi-k-tot-n').textContent = f.length ? [...new Set(f.map((r) => r.f))].length + ' fundo(s)' : 'nenhuma operação no filtro';
+    el('hi-k-n').textContent = f.length ? F.n0.format(f.length) : '—';
+    el('hi-k-n-n').textContent = f.length ? mesLabel(f.reduce((a, r) => r.m < a ? r.m : a, f[0].m)) + ' a ' + mesLabel(f.reduce((a, r) => r.m > a ? r.m : a, f[0].m)) : '';
+    const mi = media(f, 'IPCA'), mc = media(f, 'CDI');
+    el('hi-k-ipca').textContent = mi ? 'IPCA + ' + n2.format(mi.t * 100) + '%' : '—';
+    el('hi-k-ipca-n').textContent = mi ? 'ponderada pelo montante · ' + mi.n + ' operações' : '';
+    el('hi-k-cdi').textContent = mc ? 'CDI + ' + n2.format(mc.t * 100) + '%' : '—';
+    el('hi-k-cdi-n').textContent = mc ? 'ponderado pelo montante · ' + mc.n + ' operações' : '';
+    const leg = el('hi-legenda');
+    if (!leg.childElementCount) GRUPOS.forEach(([g, c]) => { const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c; s.append(i, g); leg.appendChild(s); });
+  });
+
+  // gráfico mensal empilhado por tipo
+  dash.draw('hi-chart', (box) => {
+    box.replaceChildren();
+    const f = filtrar(todas()); if (!f.length) return;
+    const p = P(), per = p.hi_per || 'tudo';
+    let m0 = f.reduce((a, r) => r.m < a ? r.m : a, f[0].m), m1 = f.reduce((a, r) => r.m > a ? r.m : a, f[0].m);
+    if (per === 'ano' && p.hi_val) { m0 = p.hi_val + '-01'; m1 = p.hi_val + '-12'; }
+    if (per === 'sem' && p.hi_val) { const y = p.hi_val.slice(0, 4), s = p.hi_val.slice(5); m0 = y + (s === '1' ? '-01' : '-07'); m1 = y + (s === '1' ? '-06' : '-12'); }
+    const meses = []; for (let y = +m0.slice(0, 4), m = +m0.slice(5, 7); y * 100 + m <= +m1.slice(0, 4) * 100 + +m1.slice(5, 7); m === 12 ? (y++, m = 1) : m++) meses.push(y + '-' + String(m).padStart(2, '0'));
+    const data = meses.map((m) => { const o = {m}; GRUPOS.forEach(([g]) => { o[g] = 0; }); f.filter((r) => r.m === m).forEach((r) => { o[grupo(r.i)] += Math.max(r.v, 0); }); o._t = GRUPOS.reduce((a, [g]) => a + o[g], 0); return o; });
+    const W = Math.max(box.clientWidth, 280), H = 250, m = {t: 20, r: 8, b: 26, l: 70};
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Alocação por mês');
+    const x = d3.scaleBand(meses, [m.l, W - m.r]).padding(meses.length > 24 ? 0.18 : 0.3);
+    const y = d3.scaleLinear([0, d3.max(data, (d) => d._t) || 1], [H - m.b, m.t]).nice();
+    svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (t) => y(t)).attr('y2', (t) => y(t)).attr('stroke', '#BFBFBF').attr('stroke-opacity', 0.5);
+    svg.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x', m.l - 8).attr('y', (t) => y(t)).attr('dy', '0.35em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', '#949494').text((t) => t === 0 ? '0' : F.big(t));
+    const tip = d3.select(box).append('div').attr('class', 'jm-tip').style('display', 'none');
+    const st = d3.stack().keys(GRUPOS.map((g) => g[0]))(data);
+    svg.append('g').selectAll('g').data(st).join('g').attr('fill', (s, i) => GRUPOS[i][1]).selectAll('rect').data((s) => s.map((v) => ({key: s.key, v}))).join('rect')
+      .attr('x', (q) => x(q.v.data.m)).attr('width', x.bandwidth()).attr('y', (q) => y(q.v[1])).attr('height', (q) => Math.max(0, y(q.v[0]) - y(q.v[1])))
+      .on('mousemove', (ev, q) => {
+        const [px, py] = d3.pointer(ev, box);
+        tip.style('display', null).text(mesLabel(q.v.data.m) + ' · ' + q.key + ': ' + F.big(q.v[1] - q.v[0]) + ' (total do mês ' + F.big(q.v.data._t) + ')');
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.min(Math.max(px - tw / 2, 0), box.clientWidth - tw) + 'px').style('top', (py - 34) + 'px');
+      }).on('mouseleave', () => tip.style('display', 'none'))
+      .style('cursor', 'pointer').on('click', (ev, q) => dash.setParams({hi_per: 'mes', hi_val: q.v.data.m}));
+    const passo = meses.length > 24 ? 6 : meses.length > 12 ? 3 : 1;
+    svg.append('g').selectAll('text').data(meses.filter((mm, i) => i % passo === 0)).join('text').attr('x', (mm) => x(mm) + x.bandwidth() / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', '#737373').text(mesLabel);
+  });
+
+  // pivô fundo x ano
+  const piv = () => {
+    const f = filtrar(todas(), true), anos = [...new Set(f.map((r) => r.m.slice(0, 4)))].sort(), fundos = new Map();
+    f.forEach((r) => { const o = fundos.get(r.f) || {}; o[r.m.slice(0, 4)] = (o[r.m.slice(0, 4)] || 0) + r.v; fundos.set(r.f, o); });
+    return {anos, fundos: [...fundos.entries()].map(([k, o]) => ({k, o, t: Object.values(o).reduce((a, v) => a + v, 0)})).sort((a, b) => b.t - a.t)};
+  };
+  dash.draw('hi-piv-h', (th) => {
+    th.replaceChildren(); const {anos} = piv(); if (!anos.length) return;
+    const tr = document.createElement('tr'); const h = (t, c) => { const e = document.createElement('th'); e.textContent = t; if (c) e.className = c; tr.appendChild(e); };
+    h('Fundo'); anos.forEach((a) => h(a, 'n')); h('Total', 'n'); th.appendChild(tr);
+  });
+  dash.draw('hi-piv-b', (tb) => {
+    tb.replaceChildren(); const {anos, fundos} = piv();
+    if (!anos.length) { const tr = document.createElement('tr'); jmCell(tr, 'Nenhuma operação.', 'muted'); tb.appendChild(tr); return; }
+    const cel = (v) => v ? F.money(v) : '';
+    fundos.forEach(({k, o, t}) => {
+      const tr = document.createElement('tr'); tr.style.cursor = 'pointer'; tr.title = 'Filtrar ' + k; tr.onclick = () => dash.setParams({hi_fundo: k});
+      jmCell(tr, k); anos.forEach((a) => jmCell(tr, cel(o[a]), 'n')); jmCell(tr, cel(t), 'n'); tb.appendChild(tr);
+    });
+    const tr = document.createElement('tr'); tr.className = 'tot'; jmCell(tr, 'Total');
+    anos.forEach((a) => jmCell(tr, cel(fundos.reduce((s, x) => s + (x.o[a] || 0), 0)), 'n')); jmCell(tr, cel(fundos.reduce((s, x) => s + x.t, 0)), 'n'); tb.appendChild(tr);
+  });
+
+  // operações
+  dash.draw('hi-ops', (tb) => {
+    tb.replaceChildren();
+    const f = filtrar(todas()).slice().sort((a, b) => b.m.localeCompare(a.m) || b.v - a.v);
+    if (!f.length) { const tr = document.createElement('tr'); jmCell(tr, todas().length ? 'Nenhuma operação com esses filtros.' : 'Base ainda não importada.', 'muted'); tb.appendChild(tr); return; }
+    f.forEach((r) => {
+      const tr = document.createElement('tr');
+      jmCell(tr, mesLabel(r.m)); jmCell(tr, r.f); jmCell(tr, r.a, 'wrap'); jmCell(tr, r.i); jmCell(tr, r.c || '—', 'hide-sm');
+      jmCell(tr, r.q == null ? '—' : F.qty(r.q), 'n'); jmCell(tr, F.money(r.v), 'n'); jmCell(tr, taxaTxt(r), 'n'); tb.appendChild(tr);
+    });
+    const tr = document.createElement('tr'); tr.className = 'tot';
+    jmCell(tr, 'Total'); jmCell(tr, ''); jmCell(tr, f.length + ' operações'); jmCell(tr, ''); jmCell(tr, '', 'hide-sm'); jmCell(tr, '', 'n'); jmCell(tr, F.money(f.reduce((a, r) => a + r.v, 0)), 'n'); jmCell(tr, '', 'n'); tb.appendChild(tr);
+  });
+
+  // eventos dos filtros
+  el('hi-fundo').onchange = (e) => dash.setParams({hi_fundo: e.target.value || null});
+  el('hi-instr').onchange = (e) => dash.setParams({hi_instr: e.target.value || null});
+  el('hi-per').onchange = (e) => dash.setParams({hi_per: e.target.value === 'tudo' ? null : e.target.value, hi_val: null});
+  el('hi-val').onchange = (e) => dash.setParams({hi_val: e.target.value || null});
+  el('hi-busca').oninput = (e) => dash.setParams({hi_busca: e.target.value || null});
+  el('hi-limpar').onclick = () => { el('hi-busca').value = ''; dash.setParams({hi_fundo: null, hi_instr: null, hi_per: null, hi_val: null, hi_busca: null}); };
+
+  /* ----- importação da planilha (só gestão) ----- */
+  const msg = (t) => { el('hi-msg').textContent = t || ''; };
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  async function importar(ev) {
+    const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+    msg('Lendo ' + file.name + '…');
+    try {
+      const wb = XLSX.read(await file.arrayBuffer(), {type: 'array'});
+      const nome = wb.SheetNames.find((n) => norm(n) === 'base de dados') || wb.SheetNames.find((n) => norm(n).includes('base'));
+      if (!nome) { msg('Não encontrei a aba "Base de Dados".'); return; }
+      const ws = wb.Sheets[nome];
+      const aoa = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null, range: ws['!ref'] && XLSX.utils.encode_range({s: {r: 0, c: 0}, e: {r: XLSX.utils.decode_range(ws['!ref']).e.r, c: 12}})});
+      const hr = aoa.findIndex((r) => (r || []).some((v) => norm(v) === 'veiculo'));
+      if (hr < 0) { msg('Não encontrei o cabeçalho (Mês, Veículo, Investimento…).'); return; }
+      const col = (nm) => aoa[hr].findIndex((v) => norm(v) === nm);
+      const C = {m: col('mes'), f: col('veiculo'), a: col('investimento'), i: col('instrumento'), c: col('codigo if'), q: col('quantidade'), v: col('montante'), x: col('indexador'), t: col('taxa')};
+      const falta = Object.entries(C).filter(([, j]) => j < 0).map(([k]) => k);
+      if (falta.length) { msg('Faltam colunas na aba: ' + falta.join(', ') + '.'); return; }
+      const rows = [], avisos = {}; let ign = 0;
+      const txt = (v) => { const s = String(v ?? '').trim(); return s === '-' ? '' : s; };
+      const nnum = (v) => typeof v === 'number' && isFinite(v) ? v : null;
+      for (let k = hr + 1; k < aoa.length; k++) {
+        const r = aoa[k] || []; const mv = r[C.m], f0 = txt(r[C.f]), v = nnum(r[C.v]);
+        if (mv == null && !f0) continue;
+        let ym = null;
+        if (typeof mv === 'number') { const d = XLSX.SSF.parse_date_code(mv); if (d) ym = d.y + '-' + String(d.m).padStart(2, '0'); }
+        else if (mv instanceof Date) ym = mv.getFullYear() + '-' + String(mv.getMonth() + 1).padStart(2, '0');
+        if (!ym || !f0 || v == null) { ign++; continue; }
+        const f = ALIAS[f0] || f0; if (ALIAS[f0]) avisos[f0] = (avisos[f0] || 0) + 1;
+        const x = txt(r[C.x]).toUpperCase();
+        rows.push({m: ym, f, a: txt(r[C.a]), i: txt(r[C.i]), c: txt(r[C.c]), q: nnum(r[C.q]), v: Math.round(v * 100) / 100, x: x === 'IPCA' || x === 'CDI' || x === 'PRE' ? x : '', t: nnum(r[C.t])});
+      }
+      if (!rows.length) { msg('Nenhuma operação encontrada na aba.'); return; }
+      const ult = rows.reduce((a, r) => r.m > a ? r.m : a, ''), pri = rows.reduce((a, r) => r.m < a ? r.m : a, ult);
+      const antes = todas().length;
+      if (!confirm('Substituir a base do site por ' + rows.length + ' operações (' + mesLabel(pri) + ' a ' + mesLabel(ult) + ')?' + (antes ? '\nHoje o site tem ' + antes + ' operações.' : '') + (ign ? '\n' + ign + ' linhas sem mês, fundo ou montante foram ignoradas.' : ''))) { msg(''); return; }
+      msg('Gravando…');
+      const now = new Date().toISOString(), anos = {};
+      rows.forEach((r) => { (anos[r.m.slice(0, 4)] = anos[r.m.slice(0, 4)] || []).push(r); });
+      for (const [a, rs] of Object.entries(anos)) {
+        const {error} = await sb.from('docs').upsert({collection: 'aloc', id: a, data: {ano: a, rows: rs}, updated_at: now}); if (error) throw error;
+      }
+      const {data: ex, error: e1} = await sb.from('docs').select('id').eq('collection', 'aloc'); if (e1) throw e1;
+      const sobra = (ex || []).map((r) => r.id).filter((id) => id !== '_meta' && !anos[id]);
+      if (sobra.length) { const {error} = await sb.from('docs').delete().eq('collection', 'aloc').in('id', sobra); if (error) throw error; }
+      const meta = {importadoEm: now, por: window.__email || '', arquivo: file.name, ultimoMes: ult, n: rows.length};
+      const {error: e2} = await sb.from('docs').upsert({collection: 'aloc', id: '_meta', data: meta, updated_at: now}); if (e2) throw e2;
+      window.__alocMeta = meta;
+      const map = window.__dash && window.__dash.map; if (map) { map.aloc = rows; dash.setData(map); }
+      msg(rows.length + ' operações importadas (' + mesLabel(pri) + ' a ' + mesLabel(ult) + ').' + (Object.keys(avisos).length ? ' Renomeados: ' + Object.entries(avisos).map(([k, n]) => k + ' → ' + ALIAS[k] + ' (' + n + ')').join(', ') + '.' : '') + (ign ? ' ' + ign + ' linhas ignoradas.' : ''));
+    } catch (e) { msg('Erro ao importar: ' + (e.message || e)); }
+  }
+  el('hi-xlsx-btn').onclick = () => el('hi-xlsx').click(); el('hi-xlsx').onchange = importar;
 })();
 </script>
 <script>
