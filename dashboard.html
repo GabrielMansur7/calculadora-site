@@ -174,6 +174,7 @@ window.dash=(()=>{
     <button class="jm-tab" role="tab" data-tab="cris" aria-selected="false">CRIs</button>
     <button class="jm-tab" role="tab" data-tab="investidos" aria-selected="false">Fundos investidos</button>
     <button class="jm-tab" role="tab" data-tab="alocacoes" aria-selected="false">Histórico de investimentos</button>
+    <button class="jm-tab so-admin" role="tab" data-tab="puaj" aria-selected="false">PU Aquisição Ajustado</button>
     <button class="jm-tab" role="tab" data-tab="performance" aria-selected="false">Performance fee</button>
     <button class="jm-tab so-admin" role="tab" data-tab="conferencia" aria-selected="false">Conferência</button>
     <button class="jm-tab so-admin" role="tab" data-tab="importar" aria-selected="false">Importar carteiras</button>
@@ -421,6 +422,59 @@ window.dash=(()=>{
         <button class="pf-btn prim" id="hi-xlsx-btn" type="button">Importar da planilha</button><input type="file" id="hi-xlsx" accept=".xlsx,.xlsm,.xls" hidden>
       </div>
       <p class="pf-msg" id="hi-msg"></p>
+    </div>
+  </section>
+
+  <!-- PU AQUISIÇÃO AJUSTADO -->
+  <section id="puaj" class="so-admin" data-page="puaj" hidden>
+    <div class="jm-card">
+      <h2>PU de aquisição ajustado e resultado de giro</h2>
+      <p class="jm-note" id="pa-fonte">Quanto cada fundo ganharia ou perderia se girasse o CRI hoje: PU MtM da carteira menos o PU de aquisição ajustado (PU de aquisição menos a amortização de principal recebida, sem correção nem juros), vezes a quantidade.</p>
+      <div class="jm-filters">
+        <label>Fundo <select class="jm-sel" id="pa-fundo"></select></label>
+        <label>Comparar com <select class="jm-sel" id="pa-base"><option value="ultima">Última carteira</option><option value="painel">Carteira da data do Painel</option></select></label>
+        <label>Situação <select class="jm-sel" id="pa-sit"><option value="">Todas</option><option value="ok">Sem movimentação</option><option value="mov">Mudou depois do Painel</option><option value="fora">Fora do Painel</option></select></label>
+        <input class="jm-input" id="pa-busca" type="search" placeholder="Buscar CRI ou IF" aria-label="Buscar CRI ou IF">
+      </div>
+    </div>
+    <div class="jm-kpis">
+      <div class="jm-kpi"><span class="lbl">Resultado de giro</span><span class="val" id="pa-k-res">—</span><span class="note" id="pa-k-res-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Posições com ganho</span><span class="val" id="pa-k-pos">—</span><span class="note" id="pa-k-pos-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Posições com perda</span><span class="val" id="pa-k-neg">—</span><span class="note" id="pa-k-neg-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">A conferir</span><span class="val" id="pa-k-conf">—</span><span class="note">mudaram depois do Painel ou estão fora dele</span></div>
+    </div>
+    <div class="jm-card">
+      <h2>Por fundo</h2>
+      <p class="jm-note">Soma do resultado de giro dos CRIs de cada fundo que estão no Painel e não mudaram depois dele.</p>
+      <div class="jm-tablebox short"><table>
+        <thead><tr><th>Fundo</th><th class="n">CRIs</th><th class="n">Custo ajustado (R$)</th><th class="n">Valor MtM (R$)</th><th class="n">Resultado (R$)</th><th class="n">Resultado (%)</th><th class="n">R$ por cota</th><th class="n">A conferir</th></tr></thead>
+        <tbody data-draw="pa-fundos"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card">
+      <h2>Posições</h2>
+      <p class="jm-note">Resultado = (PU MtM − PU Aq. Ajustado) × quantidade. Posições que mudaram depois do Painel ou estão fora dele aparecem sem resultado até o Painel ser atualizado.</p>
+      <div class="jm-tablebox"><table>
+        <thead><tr><th>Fundo</th><th>CRI</th><th class="hide-sm">IF</th><th class="hide-sm">Últ. compra</th><th class="n">PU Aquisição</th><th class="n">Amortização</th><th class="n">PU Aq. Ajustado</th><th class="n">PU MtM</th><th class="n">Quantidade</th><th class="n">Resultado (R$)</th><th class="n">%</th></tr></thead>
+        <tbody data-draw="pa-pos"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card">
+      <h2>Movimentações depois do Painel</h2>
+      <p class="jm-note" id="pa-mov-nota">Compras e vendas do histórico de operações com data posterior à do Painel, nos fundos do Painel. Elas entram no PU ajustado na próxima atualização do Painel.</p>
+      <div class="jm-tablebox short"><table>
+        <thead><tr><th>Data</th><th>Fundo</th><th>Operação</th><th>IF</th><th>CRI</th><th class="n">PU</th><th class="n">Quantidade</th><th class="n">Financeiro (R$)</th><th>Tipo</th></tr></thead>
+        <tbody data-draw="pa-mov"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card">
+      <h2>Atualizar</h2>
+      <p class="jm-note">Importe o Painel_Resultado_Giro do mês (aba Painel; substitui o anterior) e o histórico de compras e vendas do back (aba Histórico CRI; substitui a base inteira).</p>
+      <div class="pf-bar">
+        <button class="pf-btn prim" id="pa-painel-btn" type="button">Importar Painel</button><input type="file" id="pa-painel" accept=".xlsx,.xlsm,.xls" hidden>
+        <button class="pf-btn" id="pa-ops-btn" type="button">Importar histórico de operações</button><input type="file" id="pa-ops" accept=".xlsx,.xlsm,.xls" hidden>
+      </div>
+      <p class="pf-msg" id="pa-msg"></p>
     </div>
   </section>
 
@@ -803,7 +857,7 @@ dash.calc('casa', {
 
 <script>
 /* ---------- abas e controles ---------- */
-const ABAS_ADMIN = ['conferencia', 'importar'];
+const ABAS_ADMIN = ['conferencia', 'importar', 'puaj'];
 const jmTabs = () => {
   const cur = dash.params().aba || 'geral';
   if (ABAS_ADMIN.includes(cur) && !window.__admin) { dash.setParams({aba: 'geral'}); return; }
@@ -812,7 +866,7 @@ const jmTabs = () => {
 };
 document.querySelectorAll('.jm [data-tab]').forEach((b) => b.addEventListener('click', () => { dash.setParams({aba: b.dataset.tab}); dash.setLink(b.dataset.tab); }));
 const jmAnchor = location.hash.slice(1);
-if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'alocacoes', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
+if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'alocacoes', 'puaj', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
 dash.onData(jmTabs);
 document.querySelectorAll('.jm .jm-busca-cri').forEach((i) => i.addEventListener('input', () => dash.setParams({busca_cri: i.value || null})));
 document.querySelectorAll('.jm .jm-idx').forEach((i) => i.addEventListener('change', () => dash.setParams({idx: i.value || null})));
@@ -1911,7 +1965,7 @@ function cadastroDaCalculadora(rows){
 }
 async function carregar(){
   $('status').textContent='Carregando dados…';
-  const [docs, cris, perf, aloc]=await Promise.all([lerColecao('dash'), lerColecao('cris'), lerColecao('perf_fee').catch(()=>[]), lerColecao('aloc').catch(()=>[])]);
+  const [docs, cris, perf, aloc, puaj, opscri]=await Promise.all([lerColecao('dash'), lerColecao('cris'), lerColecao('perf_fee').catch(()=>[]), lerColecao('aloc').catch(()=>[]), lerColecao('pu_aj').catch(()=>[]), lerColecao('ops_cri').catch(()=>[])]);
   const partes={}; let meta=null;
   docs.forEach(r=>{ const d=r.data||{}; if(r.id==='_meta'){ meta=d; return; } if(!d.ds) return; (partes[d.ds]=partes[d.ds]||[]).push(d); });
   const map={};
@@ -1920,6 +1974,9 @@ async function carregar(){
   if(!map.notas) map.notas=[];
   map.perf_fee=perf.map(r=>r.data).filter(d=>d&&d.sem);
   map.aloc=aloc.filter(r=>r.id!=='_meta').flatMap(r=>(r.data&&r.data.rows)||[]);
+  { const pd=puaj.find(r=>r.id==='painel'); map.pu_aj=(pd&&pd.data&&pd.data.rows)||[]; window.__puajMeta=(pd&&pd.data&&pd.data.meta)||null; }
+  map.ops_cri=opscri.filter(r=>r.id!=='_meta').flatMap(r=>(r.data&&r.data.rows)||[]);
+  window.__opsMeta=(opscri.find(r=>r.id==='_meta')||{}).data||null;
   window.__alocMeta=(aloc.find(r=>r.id==='_meta')||{}).data||null;
   window.__dash={map, meta, cris:cris.map(r=>r.data)};   // usado pela aba "Importar carteiras"
   const faltam=['fundos','composicao','cris_carteira','posicoes','precos_medios','maua_report','pu_curva','hist_fundos','hist_cris','hist_composicao','hist_posicoes'].filter(k=>!map[k]);
@@ -2152,6 +2209,218 @@ async function importarDados(ev){
     } catch (e) { msg('Erro ao importar: ' + (e.message || e)); }
   }
   el('hi-xlsx-btn').onclick = () => el('hi-xlsx').click(); el('hi-xlsx').onchange = importar;
+})();
+</script>
+<script>
+/* ---------- PU Aquisição Ajustado ---------- */
+(function () {
+  const F = window.jmf;
+  const el = (id) => document.getElementById(id);
+  const MAPA = {MCCE: 'MCCE11', MCCI: 'MCCI11', MCEQ: 'MCEQ11', MCFA: 'MCFA11', MCRE: 'MCRE11', MMPD: 'MMPD11', MCCL: 'Liquidez 180'};
+  const n2 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const n6 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 6});
+  const dBR = (d) => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—';
+  const ok = (k) => { const d = dash.data(k); return d.status === 'ok' ? d.data : []; };
+  const P = () => dash.params();
+  const meta = () => window.__puajMeta || {};
+  const fundosPainel = () => [...new Set(Object.values(MAPA))];
+
+  // posições na data de comparação: última carteira ou a carteira mais recente até a data do Painel
+  function carteira(base) {
+    if (base !== 'painel' || !meta().dataRef) return ok('cris_carteira').map((x) => ({fundo: x.fundo, cetip: x.cetip, nome: x.nome, pu: x.pu, q: x.quantidade, data: x.data}));
+    const ref = meta().dataRef, h = ok('hist_cris').filter((r) => r.data <= ref), ult = {};
+    h.forEach((r) => { if (!ult[r.fundo] || r.data > ult[r.fundo]) ult[r.fundo] = r.data; });
+    return h.filter((r) => r.data === ult[r.fundo]).map((r) => ({fundo: r.fundo, cetip: r.cetip, nome: r.nome, pu: r.pu, q: r.quantidade, data: r.data}));
+  }
+  function movs() {
+    const ref = meta().dataRef; if (!ref) return [];
+    return ok('ops_cri').filter((o) => o.d > ref && fundosPainel().includes(o.f)).sort((a, b) => a.d.localeCompare(b.d));
+  }
+  function linhas() {
+    const base = P().pa_base || 'ultima', cart = carteira(base), painel = ok('pu_aj'), mv = base === 'ultima' ? movs() : [];
+    const key = (f, c) => f + '|' + c, cm = new Map(cart.map((x) => [key(x.fundo, x.cetip), x]));
+    const nomeCart = new Map(cart.map((x) => [x.cetip, x.nome]));
+    const usados = new Set(), out = [];
+    painel.forEach((p) => {
+      const k = key(p.f, p.c), c = cm.get(k); usados.add(k);
+      const m = mv.filter((o) => o.f === p.f && o.c === p.c);
+      let sit = 'ok', nota = '';
+      if (m.length) { sit = 'mov'; nota = m.length + ' operação(ões) depois do Painel'; }
+      else if (!c) { sit = 'mov'; nota = 'não está na carteira'; }
+      else if (Math.abs(c.q - p.l) > 0.5) { sit = 'mov'; nota = 'quantidade da carteira ≠ Painel (' + F.qty(p.l) + ')'; }
+      const conta = sit === 'ok' && c;
+      out.push({fundo: p.f, cetip: p.c, nome: p.n, dt: p.dt, g: p.g, h: p.h, i: p.i, pu: c ? c.pu : null, q: c ? c.q : p.l, data: c ? c.data : null,
+        custo: conta ? p.i * c.q : null, valor: conta ? c.pu * c.q : null, res: conta ? (c.pu - p.i) * c.q : null, pct: conta && p.i ? c.pu / p.i - 1 : null, sit, nota});
+    });
+    cart.filter((x) => fundosPainel().includes(x.fundo) && !usados.has(key(x.fundo, x.cetip))).forEach((x) => {
+      const m = mv.filter((o) => o.f === x.fundo && o.c === x.cetip);
+      out.push({fundo: x.fundo, cetip: x.cetip, nome: x.nome, dt: null, g: null, h: null, i: null, pu: x.pu, q: x.q, data: x.data, custo: null, valor: null, res: null, pct: null,
+        sit: 'fora', nota: m.length ? 'comprado depois do Painel' : 'não está no Painel'});
+    });
+    out.forEach((r) => { if (!r.nome || /^\d+$/.test(String(r.nome))) r.nome = nomeCart.get(r.cetip) || String(r.nome || r.cetip); });
+    return out;
+  }
+  function filtradas() {
+    const p = P(), q = (p.pa_busca || '').toLowerCase();
+    return linhas().filter((r) => (!p.pa_fundo || r.fundo === p.pa_fundo) && (!p.pa_sit || r.sit === p.pa_sit) && (!q || (r.nome + ' ' + r.cetip).toLowerCase().includes(q)));
+  }
+
+  dash.onData(() => {
+    const p = P(), m = meta(), fs = fundosPainel().filter((f) => ok('pu_aj').some((r) => r.f === f) || ok('cris_carteira').some((x) => x.fundo === f));
+    const sel = el('pa-fundo'), chave = fs.join('|');
+    if (sel._k !== chave) { sel.replaceChildren(new Option('Todos', '')); fs.forEach((f) => sel.append(new Option(f, f))); sel._k = chave; }
+    sel.value = p.pa_fundo || ''; el('pa-base').value = p.pa_base || 'ultima'; el('pa-sit').value = p.pa_sit || '';
+    if (document.activeElement !== el('pa-busca')) el('pa-busca').value = p.pa_busca || '';
+    const base = p.pa_base || 'ultima';
+    el('pa-fonte').textContent = 'Quanto cada fundo ganharia ou perderia se girasse o CRI: PU MtM da carteira menos o PU de aquisição ajustado (PU de aquisição menos a amortização de principal recebida, sem correção nem juros), vezes a quantidade. '
+      + (m.dataRef ? 'Painel de ' + dBR(m.dataRef) + (m.arquivo ? ' (' + m.arquivo + ')' : '') + '. Comparando com ' + (base === 'painel' ? 'a carteira da data do Painel.' : 'a última carteira de cada fundo.') : 'Painel ainda não importado.');
+    const f = filtradas(), cont = f.filter((r) => r.res != null), tot = cont.reduce((a, r) => a + r.res, 0);
+    const pos = cont.filter((r) => r.res > 0), neg = cont.filter((r) => r.res < 0);
+    el('pa-k-res').textContent = cont.length ? (tot < 0 ? '−' : '') + F.big(Math.abs(tot)) : '—';
+    el('pa-k-res-n').textContent = cont.length ? cont.length + ' posições sem pendência' : '';
+    el('pa-k-pos').textContent = cont.length ? String(pos.length) : '—'; el('pa-k-pos-n').textContent = pos.length ? F.big(pos.reduce((a, r) => a + r.res, 0)) : '';
+    el('pa-k-neg').textContent = cont.length ? String(neg.length) : '—'; el('pa-k-neg-n').textContent = neg.length ? '−' + F.big(-neg.reduce((a, r) => a + r.res, 0)) : '';
+    el('pa-k-conf').textContent = f.length ? String(f.filter((r) => r.sit !== 'ok').length) : '—';
+    el('pa-mov-nota').textContent = base === 'painel' ? 'Comparando com a carteira da data do Painel: as movimentações posteriores não afetam esta visão.'
+      : 'Compras e vendas do histórico de operações' + (window.__opsMeta && window.__opsMeta.ultimaData ? ' (até ' + dBR(window.__opsMeta.ultimaData) + ')' : '') + ' com data posterior à do Painel, nos fundos do Painel. Elas entram no PU ajustado na próxima atualização do Painel.';
+  });
+
+  dash.draw('pa-fundos', (tb) => {
+    tb.replaceChildren(); const f = filtradas();
+    if (!f.length) { const tr = document.createElement('tr'); jmCell(tr, ok('pu_aj').length ? 'Nenhuma posição com esses filtros.' : 'Importe o Painel para ver o resultado de giro.', 'muted'); tb.appendChild(tr); return; }
+    const cotas = Object.fromEntries(ok('fundos').map((x) => [x.fundo, x.qtd_cotas]));
+    const g = new Map(); f.forEach((r) => { const a = g.get(r.fundo) || {n: 0, c: 0, v: 0, r: 0, conf: 0}; if (r.res != null) { a.n++; a.c += r.custo; a.v += r.valor; a.r += r.res; } if (r.sit !== 'ok') a.conf++; g.set(r.fundo, a); });
+    const t = {n: 0, c: 0, v: 0, r: 0, conf: 0};
+    [...g.entries()].sort((a, b) => b[1].r - a[1].r).forEach(([fu, a]) => {
+      Object.keys(t).forEach((k) => { t[k] += a[k]; });
+      const tr = document.createElement('tr'); tr.style.cursor = 'pointer'; tr.onclick = () => dash.setParams({pa_fundo: fu});
+      jmCell(tr, fu); jmCell(tr, String(a.n), 'n'); jmCell(tr, F.money(a.c), 'n'); jmCell(tr, F.money(a.v), 'n');
+      jmCell(tr, F.money(a.r), 'n ' + (a.r >= 0 ? 'pos' : 'neg')); jmCell(tr, a.c ? (a.r >= 0 ? '+' : '') + F.pct(a.r / a.c) : '—', 'n ' + (a.r >= 0 ? 'pos' : 'neg'));
+      jmCell(tr, cotas[fu] ? n2.format(a.r / cotas[fu]) : '—', 'n'); jmCell(tr, a.conf ? String(a.conf) : '', 'n'); tb.appendChild(tr);
+    });
+    const tr = document.createElement('tr'); tr.className = 'tot'; jmCell(tr, 'Total'); jmCell(tr, String(t.n), 'n'); jmCell(tr, F.money(t.c), 'n'); jmCell(tr, F.money(t.v), 'n');
+    jmCell(tr, F.money(t.r), 'n ' + (t.r >= 0 ? 'pos' : 'neg')); jmCell(tr, t.c ? (t.r >= 0 ? '+' : '') + F.pct(t.r / t.c) : '—', 'n'); jmCell(tr, '', 'n'); jmCell(tr, t.conf ? String(t.conf) : '', 'n'); tb.appendChild(tr);
+  });
+
+  dash.draw('pa-pos', (tb) => {
+    tb.replaceChildren(); const f = filtradas().sort((a, b) => a.fundo.localeCompare(b.fundo) || (a.res ?? 1e18) - (b.res ?? 1e18));
+    if (!f.length) { const tr = document.createElement('tr'); jmCell(tr, 'Nenhuma posição.', 'muted'); tb.appendChild(tr); return; }
+    f.forEach((r) => {
+      const tr = document.createElement('tr');
+      jmCell(tr, r.fundo);
+      const a = jmCell(tr, r.nome, 'wrap');
+      if (r.sit !== 'ok') { const b = document.createElement('span'); b.className = 'badge ' + (r.sit === 'fora' ? 'b-aviso' : 'b-alerta'); b.textContent = r.nota; a.append(' ', b); }
+      jmCell(tr, r.cetip, 'hide-sm'); jmCell(tr, dBR(r.dt ? r.dt : null), 'hide-sm');
+      jmCell(tr, r.g == null ? '—' : n6.format(r.g), 'n'); jmCell(tr, r.h == null ? '—' : n6.format(r.h), 'n'); jmCell(tr, r.i == null ? '—' : n6.format(r.i), 'n');
+      jmCell(tr, r.pu == null ? '—' : n6.format(r.pu), 'n'); jmCell(tr, r.q == null ? '—' : F.qty(r.q), 'n');
+      jmCell(tr, r.res == null ? '—' : F.money(r.res), 'n ' + ((r.res ?? 0) >= 0 ? 'pos' : 'neg'));
+      jmCell(tr, r.pct == null ? '—' : (r.pct >= 0 ? '+' : '') + F.pct(r.pct), 'n ' + ((r.pct ?? 0) >= 0 ? 'pos' : 'neg'));
+      tb.appendChild(tr);
+    });
+  });
+
+  dash.draw('pa-mov', (tb) => {
+    tb.replaceChildren(); const p = P();
+    if ((p.pa_base || 'ultima') === 'painel') return;
+    const nomes = new Map(ok('pu_aj').map((r) => [r.c, r.n])); ok('cris_carteira').forEach((x) => { if (!nomes.has(x.cetip)) nomes.set(x.cetip, x.nome); });
+    const m = movs().filter((o) => !p.pa_fundo || o.f === p.pa_fundo);
+    if (!m.length) { const tr = document.createElement('tr'); jmCell(tr, ok('ops_cri').length ? 'Nenhuma movimentação depois do Painel.' : 'Importe o histórico de operações para ver as movimentações.', 'muted'); tb.appendChild(tr); return; }
+    m.forEach((o) => {
+      const tr = document.createElement('tr');
+      jmCell(tr, dBR(o.d)); jmCell(tr, o.f); jmCell(tr, o.op); jmCell(tr, o.c); jmCell(tr, String(nomes.get(o.c) || ''), 'wrap');
+      jmCell(tr, o.pu == null ? '—' : n6.format(o.pu), 'n'); jmCell(tr, F.qty(o.q), 'n'); jmCell(tr, o.v == null ? '—' : F.money(o.v), 'n'); jmCell(tr, o.t || '', 'wrap'); tb.appendChild(tr);
+    });
+  });
+
+  el('pa-fundo').onchange = (e) => dash.setParams({pa_fundo: e.target.value || null});
+  el('pa-base').onchange = (e) => dash.setParams({pa_base: e.target.value === 'ultima' ? null : e.target.value});
+  el('pa-sit').onchange = (e) => dash.setParams({pa_sit: e.target.value || null});
+  el('pa-busca').oninput = (e) => dash.setParams({pa_busca: e.target.value || null});
+
+  /* ----- importações (só gestão) ----- */
+  const msg = (t) => { el('pa-msg').textContent = t || ''; };
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ /g, ' ').trim().toLowerCase();
+  const txt = (v) => String(v ?? '').replace(/ /g, ' ').trim();
+  const num = (v) => typeof v === 'number' && isFinite(v) ? v : null;
+  const ymd = (v) => {
+    if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0') : null; }
+    if (v instanceof Date) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(txt(v)); return m ? m[3] + '-' + m[2] + '-' + m[1] : null;
+  };
+  const aba = (wb, nome) => wb.SheetNames.find((n) => norm(n) === nome);
+  const grade = (ws) => XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null});
+  async function gravar(col, docs) {
+    const now = new Date().toISOString();
+    for (const [id, data] of docs) { const {error} = await sb.from('docs').upsert({collection: col, id, data, updated_at: now}); if (error) throw error; }
+    const {data: ex, error: e1} = await sb.from('docs').select('id').eq('collection', col); if (e1) throw e1;
+    const ids = new Set(docs.map((d) => d[0])), sobra = (ex || []).map((r) => r.id).filter((id) => !ids.has(id));
+    if (sobra.length) { const {error} = await sb.from('docs').delete().eq('collection', col).in('id', sobra); if (error) throw error; }
+  }
+  const recarregar = (k, v) => { const map = window.__dash && window.__dash.map; if (map) { map[k] = v; dash.setData(map); } };
+
+  async function importarPainel(ev) {
+    const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+    msg('Lendo ' + file.name + '…');
+    try {
+      const wb = XLSX.read(await file.arrayBuffer(), {type: 'array'}); const nome = aba(wb, 'painel');
+      if (!nome) { msg('Não encontrei a aba "Painel".'); return; }
+      const g = grade(wb.Sheets[nome]);
+      let dataRef = null; for (const r of g.slice(0, 5)) { const j = (r || []).findIndex((v) => norm(v).startsWith('data ref')); if (j >= 0) { dataRef = ymd(r[j + 1]); break; } }
+      const hr = g.findIndex((r) => (r || []).some((v) => norm(v) === 'pu aq. ajustado'));
+      if (hr < 0) { msg('Não encontrei o cabeçalho do Painel (coluna "PU Aq. Ajustado").'); return; }
+      const col = (...nm) => g[hr].findIndex((v) => nm.includes(norm(v)));
+      const C = {f: col('fundo'), t: col('tipo ativo'), c: col('if'), dt: col('dt ult. compra', 'data da compra'), n: col('ativo'), g: col('pu aquisicao'), h: col('amortizacao'), i: col('pu aq. ajustado'), l: col('qtde')};
+      const falta = Object.entries(C).filter(([, j]) => j < 0).map(([k]) => k); if (falta.length) { msg('Faltam colunas no Painel: ' + falta.join(', ') + '.'); return; }
+      if (!dataRef) { msg('Não encontrei a "Data Ref." no topo do Painel.'); return; }
+      const rows = [], semFundo = new Set();
+      for (let k = hr + 1; k < g.length; k++) {
+        const r = g[k] || [], f0 = txt(r[C.f]), tipo = txt(r[C.t]).toUpperCase();
+        if (!f0 || tipo !== 'CRI') continue;
+        const f = MAPA[f0]; if (!f) { semFundo.add(f0); continue; }
+        const i = num(r[C.i]), gg = num(r[C.g]); if (i == null || gg == null) continue;
+        rows.push({f, c: txt(r[C.c]).toUpperCase(), dt: ymd(r[C.dt]), n: txt(r[C.n]), g: gg, h: num(r[C.h]) || 0, i, l: num(r[C.l]) || 0});
+      }
+      if (!rows.length) { msg('Nenhum CRI encontrado no Painel.'); return; }
+      if (!confirm('Substituir o Painel do site pelo de ' + dBR(dataRef) + ' (' + rows.length + ' posições de CRI)?')) { msg(''); return; }
+      msg('Gravando…');
+      const m = {dataRef, arquivo: file.name, importadoEm: new Date().toISOString(), por: window.__email || ''};
+      await gravar('pu_aj', [['painel', {meta: m, rows}]]);
+      window.__puajMeta = m; recarregar('pu_aj', rows);
+      msg('Painel de ' + dBR(dataRef) + ' importado: ' + rows.length + ' posições de CRI.' + (semFundo.size ? ' Fundos ignorados: ' + [...semFundo].join(', ') + '.' : ''));
+    } catch (e) { msg('Erro ao importar: ' + (e.message || e)); }
+  }
+
+  async function importarOps(ev) {
+    const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+    msg('Lendo ' + file.name + '…');
+    try {
+      const wb = XLSX.read(await file.arrayBuffer(), {type: 'array'}); const nome = aba(wb, 'historico cri');
+      if (!nome) { msg('Não encontrei a aba "Histórico CRI".'); return; }
+      const g = grade(wb.Sheets[nome]);
+      const hr = g.findIndex((r) => (r || []).some((v) => norm(v) === 'tipo operacao'));
+      if (hr < 0) { msg('Não encontrei o cabeçalho (Data, Fundo, Tipo Operação…).'); return; }
+      const col = (nm) => g[hr].findIndex((v) => norm(v) === nm);
+      const C = {d: col('data'), f: col('fundo'), op: col('tipo operacao'), c: col('ativo'), pu: col('pu'), q: col('quantidade'), v: col('valor financeiro'), t: col('tipo')};
+      const falta = Object.entries(C).filter(([, j]) => j < 0).map(([k]) => k); if (falta.length) { msg('Faltam colunas: ' + falta.join(', ') + '.'); return; }
+      const rows = []; let ign = 0;
+      for (let k = hr + 1; k < g.length; k++) {
+        const r = g[k] || [], d = ymd(r[C.d]), f0 = txt(r[C.f]), q = num(r[C.q]);
+        if (!d || !f0 || q == null) { if (r.some((v) => v != null)) ign++; continue; }
+        rows.push({d, f: MAPA[f0] || f0, op: txt(r[C.op]).toUpperCase(), c: txt(r[C.c]).toUpperCase(), pu: num(r[C.pu]), q, v: num(r[C.v]), t: txt(r[C.t])});
+      }
+      if (!rows.length) { msg('Nenhuma operação encontrada.'); return; }
+      const ult = rows.reduce((a, r) => r.d > a ? r.d : a, '');
+      if (!confirm('Substituir o histórico de operações do site por ' + rows.length + ' operações (até ' + dBR(ult) + ')?' + (ign ? '\n' + ign + ' linhas sem data, fundo ou quantidade serão ignoradas.' : ''))) { msg(''); return; }
+      msg('Gravando…');
+      const anos = {}; rows.forEach((r) => { (anos[r.d.slice(0, 4)] = anos[r.d.slice(0, 4)] || []).push(r); });
+      const m = {ultimaData: ult, arquivo: file.name, importadoEm: new Date().toISOString(), n: rows.length};
+      await gravar('ops_cri', Object.entries(anos).map(([a, rs]) => [a, {rows: rs}]).concat([['_meta', m]]));
+      window.__opsMeta = m; recarregar('ops_cri', rows);
+      msg(rows.length + ' operações importadas (até ' + dBR(ult) + ').' + (ign ? ' ' + ign + ' linhas ignoradas.' : ''));
+    } catch (e) { msg('Erro ao importar: ' + (e.message || e)); }
+  }
+  el('pa-painel-btn').onclick = () => el('pa-painel').click(); el('pa-painel').onchange = importarPainel;
+  el('pa-ops-btn').onclick = () => el('pa-ops').click(); el('pa-ops').onchange = importarOps;
 })();
 </script>
 <script>
