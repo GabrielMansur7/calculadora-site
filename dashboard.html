@@ -2216,7 +2216,9 @@ async function importarDados(ev){
 (function () {
   const F = window.jmf;
   const el = (id) => document.getElementById(id);
-  const MAPA = {MCCE: 'MCCE11', MCCI: 'MCCI11', MCEQ: 'MCEQ11', MCFA: 'MCFA11', MCRE: 'MCRE11', MMPD: 'MMPD11', MCCL: 'Liquidez 180'};
+  const MAPA = {MCCE: 'MCCE11', MCCI: 'MCCI11', MCEQ: 'MCEQ11', MCFA: 'MCFA11', MCRE: 'MCRE11', MCCL: 'Liquidez 180'};
+  // fundos fora desta aba (ex.: MMPD): basta não estarem no MAPA acima
+  const FORA = ['MMPD', 'MMPD11'];
   const n2 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const n6 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 6});
   const dBR = (d) => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—';
@@ -2237,7 +2239,7 @@ async function importarDados(ev){
     return ok('ops_cri').filter((o) => o.d > ref && fundosPainel().includes(o.f)).sort((a, b) => a.d.localeCompare(b.d));
   }
   function linhas() {
-    const base = P().pa_base || 'ultima', cart = carteira(base), painel = ok('pu_aj'), mv = base === 'ultima' ? movs() : [];
+    const base = P().pa_base || 'ultima', cart = carteira(base), painel = ok('pu_aj').filter((p) => fundosPainel().includes(p.f)), mv = base === 'ultima' ? movs() : [];
     const key = (f, c) => f + '|' + c, cm = new Map(cart.map((x) => [key(x.fundo, x.cetip), x]));
     const nomeCart = new Map(cart.map((x) => [x.cetip, x.nome]));
     const usados = new Set(), out = [];
@@ -2376,7 +2378,7 @@ async function importarDados(ev){
       for (let k = hr + 1; k < g.length; k++) {
         const r = g[k] || [], f0 = txt(r[C.f]), tipo = txt(r[C.t]).toUpperCase();
         if (!f0 || tipo !== 'CRI') continue;
-        const f = MAPA[f0]; if (!f) { semFundo.add(f0); continue; }
+        const f = MAPA[f0]; if (!f) { if (!FORA.includes(f0)) semFundo.add(f0); continue; }
         const i = num(r[C.i]), gg = num(r[C.g]); if (i == null || gg == null) continue;
         rows.push({f, c: txt(r[C.c]).toUpperCase(), dt: ymd(r[C.dt]), n: txt(r[C.n]), g: gg, h: num(r[C.h]) || 0, i, l: num(r[C.l]) || 0});
       }
