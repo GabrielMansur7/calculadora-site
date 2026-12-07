@@ -173,6 +173,7 @@ window.dash=(()=>{
     <button class="jm-tab" role="tab" data-tab="historico" aria-selected="false">Histórico</button>
     <button class="jm-tab" role="tab" data-tab="cris" aria-selected="false">CRIs</button>
     <button class="jm-tab" role="tab" data-tab="investidos" aria-selected="false">Fundos investidos</button>
+    <button class="jm-tab" role="tab" data-tab="taticas" aria-selected="false">Alocações táticas</button>
     <button class="jm-tab" role="tab" data-tab="alocacoes" aria-selected="false">Histórico de investimentos</button>
     <button class="jm-tab so-admin" role="tab" data-tab="puaj" aria-selected="false">PU Aquisição Ajustado</button>
     <button class="jm-tab" role="tab" data-tab="performance" aria-selected="false">Performance fee</button>
@@ -258,20 +259,6 @@ window.dash=(()=>{
           <tbody data-draw="tb-pos-fundo"></tbody>
         </table>
       </div>
-    </div>
-    <div class="jm-card so-admin" id="card-tatica">
-      <h2>Alocação tática</h2>
-      <p class="jm-note">Visível só para a gestão. Marque uma posição em fundo do fundo selecionado como alocação tática: ela passa a aparecer com o nome escolhido em "Todas as posições" e em "Fundos investidos" (o nome original fica ao passar o mouse). Os CRIs continuam sendo nomeados pelo cadastro da calculadora.</p>
-      <div class="pf-bar">
-        <select class="jm-sel" id="tt-pos" aria-label="Posição" style="min-width:18rem"></select>
-        <input class="jm-input" id="tt-nome" placeholder="Nome (ex.: Alocação Tática Alicerce)" style="min-width:16rem">
-        <button class="pf-btn prim" id="tt-salvar" type="button">Salvar</button>
-      </div>
-      <div class="jm-tablebox short" style="margin-top:0.75rem"><table>
-        <thead><tr><th>Fundo</th><th>Código</th><th>Nome no dashboard</th><th>Nome na carteira</th><th></th></tr></thead>
-        <tbody id="tt-lista"></tbody>
-      </table></div>
-      <p class="pf-msg" id="tt-msg"></p>
     </div>
   </section>
 
@@ -387,6 +374,41 @@ window.dash=(()=>{
           <tbody data-draw="tb-pm"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- ALOCAÇÕES TÁTICAS -->
+  <section id="taticas" data-page="taticas" hidden>
+    <div class="jm-kpis">
+      <div class="jm-kpi"><span class="lbl">Em alocação tática</span><span class="val" id="at-k-tot">—</span><span class="note" id="at-k-tot-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Em CRIs</span><span class="val" id="at-k-cri">—</span><span class="note" id="at-k-cri-n"></span></div>
+      <div class="jm-kpi"><span class="lbl">Em fundos</span><span class="val" id="at-k-fii">—</span><span class="note" id="at-k-fii-n"></span></div>
+    </div>
+    <div class="jm-card">
+      <h2>Alocações táticas</h2>
+      <p class="jm-note">Posições que os fundos carregam taticamente, para gerar caixa ou aguardar outra alocação. Valor e % do PL pela última carteira de cada fundo; taxa e vencimento dos CRIs pelo cadastro da calculadora.</p>
+      <div class="jm-filters"><label>Fundo <select class="jm-sel" id="at-fundo"></select></label></div>
+      <div class="jm-tablebox"><table>
+        <thead><tr><th>Fundo</th><th>Código</th><th>Nome</th><th>Classe</th><th class="n">Taxa</th><th class="n">Vencimento</th><th class="n">Valor (R$)</th><th class="n">% do PL</th></tr></thead>
+        <tbody data-draw="at-tab"></tbody>
+      </table></div>
+    </div>
+    <div class="jm-card so-admin" id="card-tatica">
+      <h2>Editar alocações táticas</h2>
+      <p class="jm-note">Visível só para a gestão. Escolha o fundo e a posição (CRI ou fundo investido) e salve. A posição passa a aparecer nesta aba e com o nome escolhido em "Por fundo", "CRIs" e "Fundos investidos" (o nome da carteira fica ao passar o mouse). Taxa e vencimento só precisam ser preenchidos para fundos; nos CRIs vêm do cadastro.</p>
+      <div class="pf-bar">
+        <select class="jm-sel" id="tt-fundo" aria-label="Fundo" style="min-width:10rem"></select>
+        <select class="jm-sel" id="tt-pos" aria-label="Posição" style="min-width:18rem"></select>
+        <input class="jm-input" id="tt-nome" placeholder="Nome no dashboard" style="min-width:16rem">
+        <input class="jm-input" id="tt-taxa" placeholder="Taxa (só fundos)" style="min-width:9rem;width:9rem">
+        <label class="muted" style="font-size:0.75rem;display:flex;gap:0.35rem;align-items:center">Vencimento <input class="jm-input" id="tt-venc" type="date" style="min-width:9rem;width:10rem"></label>
+        <button class="pf-btn prim" id="tt-salvar" type="button">Salvar</button>
+      </div>
+      <div class="jm-tablebox short" style="margin-top:0.75rem"><table>
+        <thead><tr><th>Fundo</th><th>Código</th><th>Nome no dashboard</th><th>Nome na carteira</th><th></th></tr></thead>
+        <tbody id="tt-lista"></tbody>
+      </table></div>
+      <p class="pf-msg" id="tt-msg"></p>
     </div>
   </section>
 
@@ -719,8 +741,9 @@ dash.calc('fundos_view', {
 });
 dash.calc('cris_view', {
   title: 'CRIs por fundo', description: 'Posição de cada CRI em cada fundo, com cadastro, taxa de MtM e efeito da marcação contra a curva em R$ e em R$ por cota.',
-  inputs: ['cris_carteira', 'cadastro_cris', 'maua_report', 'fundos', 'pu_curva'],
-  fn: (cris_carteira, cadastro_cris, maua_report, fundos, pu_curva) => {
+  inputs: ['cris_carteira', 'cadastro_cris', 'maua_report', 'fundos', 'pu_curva', 'tags'],
+  fn: (cris_carteira, cadastro_cris, maua_report, fundos, pu_curva, tags) => {
+    const tg = Object.fromEntries(tags.map((t) => [t.fundo + '|' + t.codigo, t.nome]));
     const pc = Object.fromEntries(pu_curva.map((p) => [p.id, p.pu_curva_estimado]));
     const cotas = Object.fromEntries(fundos.map((f) => [f.fundo, f.qtd_cotas]));
     const cad = Object.fromEntries(cadastro_cris.map((c) => [c.cetip, c]));
@@ -731,7 +754,7 @@ dash.calc('cris_view', {
       const k = cad[x.cetip] || {};
       const xp = x.administrador === 'XP';
       const mtm = xp ? (rep[x.cetip] ? rep[x.cetip].taxa_mtm : null) : x.taxa_mtm_carteira;
-      return {id: x.id, fundo: x.fundo, administrador: x.administrador, cetip: x.cetip, nome: x.nome, indexador: k.indexador || null, taxa_curva: k.taxa_curva ?? null,
+      return {id: x.id, fundo: x.fundo, administrador: x.administrador, cetip: x.cetip, nome: tg[x.fundo + '|' + x.cetip] || x.nome, nome_carteira: x.nome, indexador: k.indexador || null, taxa_curva: k.taxa_curva ?? null,
         taxa_mtm: mtm, fonte_taxa: xp ? (rep[x.cetip] ? 'Oliveira Trust 09/11' : 'Sem taxa no relatório') : 'Carteira BTG',
         dif_bps: mtm != null && k.taxa_curva != null ? Math.round((mtm - k.taxa_curva) * 10000) : null,
         taxa_aquisicao: x.taxa_aquisicao_carteira, quantidade: x.quantidade, pu: x.pu, pu_curva: pc[x.id] ?? null,
@@ -755,7 +778,7 @@ dash.calc('cris_consolidado', {
   fn: (cris_view) => {
     const m = new Map();
     cris_view.forEach((x) => {
-      const a = m.get(x.cetip) || {cetip: x.cetip, nome: x.nome, indexador: x.indexador, taxa_curva: x.taxa_curva, vencimento: x.vencimento, fundos: [], quantidade: 0, valor: 0};
+      const a = m.get(x.cetip) || {cetip: x.cetip, nome: x.nome_carteira || x.nome, indexador: x.indexador, taxa_curva: x.taxa_curva, vencimento: x.vencimento, fundos: [], quantidade: 0, valor: 0};
       a.fundos.push(x.fundo); a.quantidade += x.quantidade; a.valor += x.valor; m.set(x.cetip, a);
     });
     return [...m.values()].map((a) => ({...a, fundos: a.fundos.join(', ')})).sort((a, b) => b.valor - a.valor);
@@ -767,7 +790,7 @@ dash.calc('carteira_fundo', {
   fn: (cris_carteira, posicoes, fundos, tags) => {
     const tg = Object.fromEntries(tags.map((t) => [t.fundo + '|' + t.codigo, t]));
     const pl = Object.fromEntries(fundos.map((f) => [f.fundo, f.pl_gerencial]));
-    const a = cris_carteira.map((x) => ({id: x.id, fundo: x.fundo, classe: 'CRI', ativo: x.nome, codigo: x.cetip, quantidade: x.quantidade, preco: x.pu, valor: x.valor}));
+    const a = cris_carteira.map((x) => ({id: x.id, fundo: x.fundo, classe: 'CRI', ativo: (tg[x.fundo + '|' + x.cetip] || {}).nome || x.nome, ativo_original: tg[x.fundo + '|' + x.cetip] ? x.nome : null, codigo: x.cetip, quantidade: x.quantidade, preco: x.pu, valor: x.valor}));
     const b = posicoes.map((p) => { const t = tg[p.fundo + '|' + p.codigo]; return {id: p.id, fundo: p.fundo, classe: p.classe, ativo: t ? t.nome : p.ativo, ativo_original: t ? p.ativo : null, codigo: p.codigo, quantidade: p.quantidade, preco: p.preco, valor: p.valor}; });
     return [...a, ...b].map((r) => ({...r, pct_pl: r.valor / pl[r.fundo]}));
   },
@@ -883,7 +906,7 @@ const jmTabs = () => {
 };
 document.querySelectorAll('.jm [data-tab]').forEach((b) => b.addEventListener('click', () => { dash.setParams({aba: b.dataset.tab}); dash.setLink(b.dataset.tab); }));
 const jmAnchor = location.hash.slice(1);
-if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'alocacoes', 'puaj', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
+if (['geral', 'fundo', 'historico', 'cris', 'investidos', 'taticas', 'alocacoes', 'puaj', 'performance', 'conferencia', 'importar'].includes(jmAnchor)) dash.setParams({aba: jmAnchor});
 dash.onData(jmTabs);
 document.querySelectorAll('.jm .jm-busca-cri').forEach((i) => i.addEventListener('input', () => dash.setParams({busca_cri: i.value || null})));
 document.querySelectorAll('.jm .jm-idx').forEach((i) => i.addEventListener('change', () => dash.setParams({idx: i.value || null})));
@@ -2444,57 +2467,123 @@ async function importarDados(ev){
 })();
 </script>
 <script>
-/* ---------- Alocação tática (apelidos de posições em fundos) ---------- */
+/* ---------- Alocações táticas ---------- */
 (function () {
+  const F = window.jmf;
   const el = (id) => document.getElementById(id);
   const ok = (k) => { const d = dash.data(k); return d.status === 'ok' ? d.data : []; };
   const msg = (t) => { el('tt-msg').textContent = t || ''; };
   const curto = (n) => String(n || '').replace(/^(FII|FUNDO DE INVESTIMENTO IMOBILI[AÁ]RIO)\s+/i, '').split(/\s+/).slice(0, 2).join(' ')
     .toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-  function desenhar() {
+  const sugerido = (n) => /^aloca[cç][aã]o t[aá]tica/i.test(String(n || '')) ? n : 'Alocação Tática ' + curto(n);
+  // posições candidatas: CRIs e fundos investidos de um fundo, pela última carteira
+  const posicoes = (fu) => {
+    const cris = ok('cris_carteira').filter((x) => x.fundo === fu).map((x) => ({cri: true, codigo: x.cetip, nome: x.nome, valor: x.valor}));
+    const fii = ok('posicoes').filter((p) => p.fundo === fu && p.classe === 'Fundos imobiliários' && p.codigo).map((p) => ({cri: false, codigo: p.codigo, nome: p.ativo, valor: p.valor}));
+    return cris.concat(fii).sort((a, b) => (a.cri === b.cri ? b.valor - a.valor : a.cri ? -1 : 1));
+  };
+  // linhas da tabela pública
+  function linhas() {
+    const cad = Object.fromEntries(ok('cadastro_cris').map((c) => [c.cetip, c]));
+    const pl = Object.fromEntries(ok('fundos').map((f) => [f.fundo, f.pl_gerencial]));
+    const cc = new Map(ok('cris_carteira').map((x) => [x.fundo + '|' + x.cetip, x]));
+    const pp = new Map(ok('posicoes').map((p) => [p.fundo + '|' + p.codigo, p]));
+    return ok('tags').map((t) => {
+      const k = t.fundo + '|' + t.codigo, c = cc.get(k), p = pp.get(k), cri = !!c || !!cad[t.codigo] && !p, kc = cad[t.codigo] || {};
+      const valor = c ? c.valor : p ? p.valor : null;
+      return {fundo: t.fundo, codigo: t.codigo, nome: t.nome, classe: cri ? 'CRI' : 'Fundo', valor, pct: valor != null && pl[t.fundo] ? valor / pl[t.fundo] : null,
+        taxa: cri ? (kc.taxa_curva != null ? F.taxa(kc.taxa_curva, kc.indexador) : '—') : (t.taxa || '—'),
+        venc: cri ? (kc.vencimento || (c && c.vencimento) || null) : (t.vencimento || null), naCarteira: !!(c || p)};
+    }).sort((a, b) => a.fundo.localeCompare(b.fundo) || (b.valor || 0) - (a.valor || 0));
+  }
+  dash.onData(() => {
+    const p = dash.params(), rows = linhas();
+    const fs = [...new Set(rows.map((r) => r.fundo))].sort(), sel = el('at-fundo'), chave = fs.join('|');
+    if (sel._k !== chave) { sel.replaceChildren(new Option('Todos', '')); fs.forEach((f) => sel.append(new Option(f, f))); sel._k = chave; }
+    sel.value = p.at_fundo || '';
+    const f = rows.filter((r) => (!p.at_fundo || r.fundo === p.at_fundo) && r.valor != null);
+    const soma = (xs) => xs.reduce((a, r) => a + r.valor, 0), cr = f.filter((r) => r.classe === 'CRI'), fi = f.filter((r) => r.classe !== 'CRI');
+    el('at-k-tot').textContent = f.length ? F.big(soma(f)) : '—'; el('at-k-tot-n').textContent = f.length ? f.length + ' posições em ' + new Set(f.map((r) => r.fundo)).size + ' fundo(s)' : 'nenhuma posição marcada';
+    el('at-k-cri').textContent = cr.length ? F.big(soma(cr)) : '—'; el('at-k-cri-n').textContent = cr.length ? cr.length + ' CRIs' : '';
+    el('at-k-fii').textContent = fi.length ? F.big(soma(fi)) : '—'; el('at-k-fii-n').textContent = fi.length ? fi.length + ' posições' : '';
+    desenharEditor();
+  });
+  dash.draw('at-tab', (tb) => {
+    tb.replaceChildren(); const p = dash.params(), rows = linhas().filter((r) => !p.at_fundo || r.fundo === p.at_fundo);
+    if (!rows.length) { const tr = document.createElement('tr'); jmCell(tr, 'Nenhuma alocação tática marcada.', 'muted'); tb.appendChild(tr); return; }
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      jmCell(tr, r.fundo); jmCell(tr, r.codigo); const n = jmCell(tr, r.nome, 'wrap');
+      if (!r.naCarteira) { const b = document.createElement('span'); b.className = 'badge b-aviso'; b.textContent = 'fora da carteira atual'; n.append(' ', b); }
+      jmCell(tr, r.classe); jmCell(tr, r.taxa, 'n'); jmCell(tr, r.venc ? F.date(r.venc) : '—', 'n'); jmCell(tr, F.money(r.valor), 'n'); jmCell(tr, F.pct(r.pct, 2), 'n'); tb.appendChild(tr);
+    });
+    const v = rows.filter((r) => r.valor != null), tr = document.createElement('tr'); tr.className = 'tot';
+    jmCell(tr, 'Total'); jmCell(tr, ''); jmCell(tr, v.length + ' posições'); jmCell(tr, ''); jmCell(tr, '', 'n'); jmCell(tr, '', 'n'); jmCell(tr, F.money(v.reduce((a, r) => a + r.valor, 0)), 'n'); jmCell(tr, '', 'n'); tb.appendChild(tr);
+  });
+  el('at-fundo').onchange = (e) => dash.setParams({at_fundo: e.target.value || null});
+
+  /* ----- editor (só gestão) ----- */
+  function desenharEditor() {
     if (!window.__admin) return;
-    const fu = jmFundo(), tags = ok('tags'), tg = new Map(tags.map((t) => [t.fundo + '|' + t.codigo, t]));
-    const pos = ok('posicoes').filter((p) => p.fundo === fu && p.classe === 'Fundos imobiliários' && p.codigo).sort((a, b) => b.valor - a.valor);
-    const sel = el('tt-pos'), atual = sel.value, chave = fu + '|' + pos.map((p) => p.codigo).join(',');
+    const fundos = ok('fundos').map((f) => f.fundo).sort(), fs = el('tt-fundo');
+    if (fs._k !== fundos.join('|')) { const a = fs.value; fs.replaceChildren(new Option('Fundo…', '')); fundos.forEach((f) => fs.append(new Option(f, f))); fs._k = fundos.join('|'); fs.value = fundos.includes(a) ? a : ''; }
+    const fu = fs.value, tags = ok('tags'), tg = new Set(tags.map((t) => t.fundo + '|' + t.codigo));
+    const pos = fu ? posicoes(fu) : [], sel = el('tt-pos'), chave = fu + '|' + pos.map((p) => p.codigo).join(',') + '|' + tags.length;
     if (sel._k !== chave) {
-      sel.replaceChildren(new Option(pos.length ? 'Escolha a posição em fundo…' : 'Este fundo não tem posições em fundos', ''));
-      pos.forEach((p) => sel.append(new Option(p.ativo + ' · ' + p.codigo + (tg.has(fu + '|' + p.codigo) ? ' (já marcada)' : ''), p.codigo)));
-      sel._k = chave; sel.value = pos.some((p) => p.codigo === atual) ? atual : '';
+      const a = sel.value;
+      sel.replaceChildren(new Option(!fu ? 'Escolha o fundo primeiro' : pos.length ? 'Escolha a posição…' : 'Sem CRIs ou fundos na carteira', ''));
+      const grp = (lbl, xs) => { if (!xs.length) return; const g = document.createElement('optgroup'); g.label = lbl; xs.forEach((p) => g.append(new Option(p.nome + ' · ' + p.codigo + (tg.has(fu + '|' + p.codigo) ? ' (já marcada)' : ''), p.codigo))); sel.appendChild(g); };
+      grp('CRIs', pos.filter((p) => p.cri)); grp('Fundos investidos', pos.filter((p) => !p.cri));
+      sel._k = chave; sel.value = pos.some((p) => p.codigo === a) ? a : '';
     }
     const tb = el('tt-lista'); tb.replaceChildren();
-    const nomes = new Map(ok('posicoes').map((p) => [p.fundo + '|' + p.codigo, p.ativo]));
+    const nomes = new Map(ok('posicoes').map((p) => [p.fundo + '|' + p.codigo, p.ativo])); ok('cris_carteira').forEach((x) => nomes.set(x.fundo + '|' + x.cetip, x.nome));
     if (!tags.length) { const tr = document.createElement('tr'); jmCell(tr, 'Nenhuma posição marcada ainda.', 'muted'); tb.appendChild(tr); return; }
     tags.slice().sort((a, b) => a.fundo.localeCompare(b.fundo) || a.nome.localeCompare(b.nome)).forEach((t) => {
       const tr = document.createElement('tr');
       jmCell(tr, t.fundo); jmCell(tr, t.codigo); jmCell(tr, t.nome, 'wrap'); jmCell(tr, nomes.get(t.fundo + '|' + t.codigo) || 'fora da carteira atual', 'wrap muted');
-      const td = document.createElement('td'); const b = document.createElement('button'); b.className = 'pf-btn'; b.type = 'button'; b.textContent = 'Remover';
-      b.onclick = () => remover(t); td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      const td = document.createElement('td'); td.style.whiteSpace = 'nowrap';
+      const e = document.createElement('button'); e.className = 'pf-btn'; e.type = 'button'; e.textContent = 'Editar'; e.onclick = () => editar(t);
+      const b = document.createElement('button'); b.className = 'pf-btn'; b.type = 'button'; b.textContent = 'Remover'; b.style.marginLeft = '0.4rem'; b.onclick = () => remover(t);
+      td.append(e, b); tr.appendChild(td); tb.appendChild(tr);
     });
   }
-  dash.onData(desenhar);
-  el('tt-pos').onchange = () => {
-    const fu = jmFundo(), c = el('tt-pos').value; if (!c) return;
-    const t = ok('tags').find((x) => x.fundo === fu && x.codigo === c), p = ok('posicoes').find((x) => x.fundo === fu && x.codigo === c);
-    el('tt-nome').value = t ? t.nome : 'Alocação Tática ' + curto(p && p.ativo); msg('');
-  };
+  function preencher() {
+    const fu = el('tt-fundo').value, c = el('tt-pos').value; if (!c) return;
+    const t = ok('tags').find((x) => x.fundo === fu && x.codigo === c), p = posicoes(fu).find((x) => x.codigo === c);
+    el('tt-nome').value = t ? t.nome : sugerido(p && p.nome);
+    const cri = p ? p.cri : false;
+    el('tt-taxa').disabled = cri; el('tt-venc').disabled = cri;
+    el('tt-taxa').value = !cri && t ? (t.taxa || '') : ''; el('tt-venc').value = !cri && t ? (t.vencimento || '') : '';
+    msg(cri ? 'CRI: taxa e vencimento vêm do cadastro da calculadora.' : '');
+  }
+  function editar(t) {
+    el('tt-fundo').value = t.fundo; desenharEditor();
+    if (![...el('tt-pos').options].some((o) => o.value === t.codigo)) el('tt-pos').append(new Option(t.nome + ' · ' + t.codigo + ' (fora da carteira)', t.codigo));
+    el('tt-pos').value = t.codigo; preencher(); el('tt-nome').focus();
+  }
+  el('tt-fundo').onchange = () => { el('tt-pos')._k = null; desenharEditor(); el('tt-nome').value = ''; el('tt-taxa').value = ''; el('tt-venc').value = ''; msg(''); };
+  el('tt-pos').onchange = preencher;
   const atualizar = (tags) => { const map = window.__dash && window.__dash.map; if (map) { map.tags = tags; dash.setData(map); } };
   el('tt-salvar').onclick = async () => {
-    const fu = jmFundo(), c = el('tt-pos').value, nome = el('tt-nome').value.trim();
-    if (!c) { msg('Escolha a posição.'); return; } if (!nome) { msg('Informe o nome.'); return; }
+    const fu = el('tt-fundo').value, c = el('tt-pos').value, nome = el('tt-nome').value.trim();
+    if (!fu || !c) { msg('Escolha o fundo e a posição.'); return; } if (!nome) { msg('Informe o nome.'); return; }
+    const cri = el('tt-taxa').disabled;
     const data = {fundo: fu, codigo: c, nome, atualizadoEm: new Date().toISOString(), por: window.__email || ''};
+    if (!cri) { const tx = el('tt-taxa').value.trim(), v = el('tt-venc').value; if (tx) data.taxa = tx; if (v) data.vencimento = v; }
     el('tt-salvar').disabled = true; msg('Salvando…');
     try {
       const {error} = await sb.from('docs').upsert({collection: 'tags', id: fu + '|' + c, data, updated_at: data.atualizadoEm}); if (error) throw error;
       atualizar(ok('tags').filter((x) => !(x.fundo === fu && x.codigo === c)).concat([data])); el('tt-pos')._k = null;
-      msg(nome + ' salvo para ' + fu + '.');
+      msg(nome + ' salvo como alocação tática do ' + fu + '.');
     } catch (e) { msg('Erro ao salvar: ' + (e.message || e)); }
     el('tt-salvar').disabled = false;
   };
   async function remover(t) {
-    if (!confirm('Remover a marcação de ' + t.nome + ' (' + t.fundo + ')?')) return;
+    if (!confirm('Remover ' + t.nome + ' (' + t.fundo + ') das alocações táticas?')) return;
     try {
       const {error} = await sb.from('docs').delete().eq('collection', 'tags').eq('id', t.fundo + '|' + t.codigo); if (error) throw error;
-      atualizar(ok('tags').filter((x) => !(x.fundo === t.fundo && x.codigo === t.codigo))); el('tt-pos')._k = null; msg('Marcação removida.');
+      atualizar(ok('tags').filter((x) => !(x.fundo === t.fundo && x.codigo === t.codigo))); el('tt-pos')._k = null; msg('Removido.');
     } catch (e) { msg('Erro ao remover: ' + (e.message || e)); }
   }
 })();
