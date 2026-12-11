@@ -86,9 +86,13 @@ window.dash=(()=>{
   const onData=(cb)=>{ dataCbs.push(cb); };
   const runCalcs=()=>{ for(const c of calcs){ const ins=c.inputs.map(i=>ds[i]); if(ins.some(x=>!x)){ delete ds[c.name]; continue; }
     try{ ds[c.name]=c.fn(...ins); }catch(e){ console.error('calc '+c.name, e); delete ds[c.name]; } } };
-  const setData=(map)=>{ for(const k in ds) delete ds[k]; Object.assign(ds,map); ready=true; runCalcs(); render(); };
+  const setData=(map)=>{ for(const k in ds) delete ds[k]; Object.assign(ds,map); ready=true; ver++; runCalcs(); render(); };
+  let ver=0; const versao=()=>ver;
+  // devolve uma cópia das bases com 'over' no lugar, e todos os cálculos refeitos sobre ela (usado para ver uma carteira de outra data)
+  const asOf=(over)=>{ const d={...ds, ...over}; for(const c of calcs){ const ins=c.inputs.map(i=>d[i]); if(ins.some(x=>!x)){ delete d[c.name]; continue; }
+    try{ d[c.name]=c.fn(...ins); }catch(e){ console.error('calc '+c.name, e); delete d[c.name]; } } return d; };
   let rt=null; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(render,200); });
-  return {data,calc,draw,params,setParams,setLink,onData,setData,render};
+  return {data,calc,draw,params,setParams,setLink,onData,setData,render,asOf,versao};
 })();
 </script>
 
@@ -219,6 +223,8 @@ window.dash=(()=>{
   <section id="fundo" data-page="fundo" hidden>
     <div class="jm-filters">
       <label>Fundo <select class="jm-sel" data-draw="sel-fundo" data-source="fundos" aria-label="Fundo"></select></label>
+      <label>Carteira de <select class="jm-sel jm-sel-data" data-draw="sel-fdata" aria-label="Data da carteira" style="min-width:13rem"></select></label>
+      <span class="muted" data-draw="f-data-nota" style="font-size:0.75rem"></span>
     </div>
     <div class="jm-kpis">
       <div class="jm-kpi"><span class="lbl">Patrimônio líquido</span><span class="val" data-draw="f-pl" data-source="fundos_view" data-field="pl">—</span><span class="note" data-draw="f-data" data-source="fundos_view" data-field="data_carteira">—</span></div>
@@ -982,43 +988,112 @@ dash.draw('tb-fundos', (tb) => {
   });
 });
 
+/* ---------- carteira de outra data na aba Por fundo ---------- */
+window.jmDatasFundo = (fu) => { const h = dash.data('hist_fundos'); return h.status === 'ok' ? [...new Set(h.data.filter((r) => r.fundo === fu).map((r) => r.data))].sort() : []; };
+// data efetiva: a escolhida ou a última carteira do fundo até ela; null = carteira mais recente (bases atuais)
+window.jmFDataEf = () => {
+  const esc = dash.params().fdata; if (!esc) return null;
+  const ds = jmDatasFundo(jmFundo()).filter((d) => d <= esc); if (!ds.length) return null;
+  const ef = ds[ds.length - 1], atual = (dash.data('fundos').data || []).find((f) => f.fundo === jmFundo());
+  return atual && atual.data_carteira === ef ? null : ef;
+};
+const jmFDcache = {k: null, d: null};
+function jmFDdados() {
+  const fu = jmFundo(), dt = jmFDataEf(); if (!dt) return null;
+  const k = dash.versao() + '|' + fu + '|' + dt; if (jmFDcache.k === k) return jmFDcache.d;
+  const g = (n) => (dash.data(n).data || []), sem = (rows) => rows.filter((r) => r.fundo !== fu);
+  const hf = g('hist_fundos').find((r) => r.fundo === fu && r.data === dt); if (!hf) return null;
+  const cad = Object.fromEntries(g('cadastro_cris').map((c) => [c.cetip, c]));
+  const raw = Object.fromEntries(((window.__dash && window.__dash.cris) || []).filter((c) => c && c.code).map((c) => [c.code, c]));
+  const cod = new Map(g('posicoes').filter((p) => p.fundo === fu).map((p) => [p.classe + '|' + p.ativo, p.codigo]));
+  const mr = window.__dash && window.__dash.meta && window.__dash.meta.mauaReport, mrOk = hf.administrador === 'XP' && mr && mr.data === dt;
+  const mtmOT = mrOk ? Object.fromEntries(g('maua_report').map((r) => [r.cetip, r.taxa_mtm])) : {};
+  const fundos = sem(g('fundos')).concat([{fundo: fu, administrador: hf.administrador, data_carteira: dt, pl: hf.pl, arquivo: hf.arquivo, qtd_cotas: hf.qtd_cotas,
+    valor_cota: hf.cota, ajuste_cota_mensal: hf.ajuste_cota_mensal || 0, pl_gerencial: hf.pl_gerencial, cota_gerencial: hf.cota_gerencial}]);
+  const composicao = sem(g('composicao')).concat(g('hist_composicao').filter((r) => r.fundo === fu && r.data === dt).map((r) => ({id: fu + '|' + r.classe, fundo: fu, classe: r.classe, valor: r.valor})));
+  const posicoes = sem(g('posicoes')).concat(g('hist_posicoes').filter((r) => r.fundo === fu && r.data === dt).map((r) => ({id: fu + '|' + r.classe + '|' + r.ativo, fundo: fu, classe: r.classe, ativo: r.ativo,
+    codigo: cod.get(r.classe + '|' + r.ativo) || '', quantidade: r.quantidade, preco: r.preco, valor: r.valor, data: dt})));
+  const btg = hf.administrador === 'BTG';
+  const crisH = g('hist_cris').filter((r) => r.fundo === fu && r.data === dt).map((r) => ({id: fu + '|' + r.cetip, fundo: fu, administrador: hf.administrador, cetip: r.cetip, nome: r.nome,
+    vencimento: (cad[r.cetip] || {}).vencimento || null, quantidade: r.quantidade, pu: r.pu, valor: r.valor,
+    taxa_mtm_carteira: btg ? r.taxa : null, taxa_aquisicao_carteira: btg ? null : r.taxa, data: dt}));
+  // PU na curva na data: BTG com a taxa da própria carteira; XP só se o MAUA_REPORT gravado for dessa data
+  const pu_curva = sem(g('pu_curva')).concat(crisH.map((c) => {
+    const k0 = raw[c.cetip], y = btg ? c.taxa_mtm_carteira : mtmOT[c.cetip];
+    if (!k0 || y == null || typeof puCurva !== 'function') return null;
+    try { const r = puCurva(k0, dt, c.pu, y); return r ? {id: c.id, fundo: fu, cetip: c.cetip, data: dt, pu_curva_estimado: r.pu_curva_estimado} : null; } catch (e) { return null; }
+  }).filter(Boolean));
+  const over = {fundos, composicao, posicoes, cris_carteira: sem(g('cris_carteira')).concat(crisH), pu_curva};
+  if (!btg && !mrOk) over.maua_report = [];
+  jmFDcache.k = k; jmFDcache.d = dash.asOf(over); return jmFDcache.d;
+}
+window.jmFD = (name) => { const d = jmFDdados(); return d ? (name in d ? {status: 'ok', data: d[name]} : {status: 'error', data: []}) : dash.data(name); };
+const rowOfF = (id, key, val) => { const d = jmFD(id); return d.status === 'ok' ? d.data.find((r) => r[key] === val) : null; };
+dash.draw('sel-fdata', (sel) => {
+  const fu = jmFundo(), ds = jmDatasFundo(fu), atual = (dash.data('fundos').data || []).find((f) => f.fundo === fu);
+  const ult = atual ? atual.data_carteira : null, chave = fu + '|' + ds.join(',') + '|' + ult;
+  if (sel._k !== chave) {
+    sel.replaceChildren(new Option('Mais recente' + (ult ? ' (' + jmf.date(ult) + ')' : ''), ''));
+    const meses = {}; ds.forEach((d) => { meses[d.slice(0, 7)] = d; });
+    const fech = Object.values(meses).filter((d) => d !== ult).sort().reverse();
+    const grp = (lbl, xs, sufixo) => { if (!xs.length) return; const og = document.createElement('optgroup'); og.label = lbl; xs.forEach((d) => og.append(new Option(jmf.date(d) + (sufixo ? sufixo(d) : ''), d))); sel.appendChild(og); };
+    const NM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    grp('Fechamentos de mês', fech, (d) => ' · ' + NM[+d.slice(5, 7) - 1] + '/' + d.slice(0, 4));
+    grp('Todas as datas', ds.filter((d) => d !== ult).slice().reverse());
+    sel._k = chave;
+    sel.onchange = () => dash.setParams({fdata: sel.value || null});
+  }
+  const esc = dash.params().fdata || '';
+  sel.value = [...sel.options].some((o) => o.value === esc) ? esc : '';
+});
+dash.draw('f-data-nota', (el) => {
+  const esc = dash.params().fdata, ef = jmFDataEf();
+  if (!esc) { el.textContent = ''; return; }
+  if (!ef) { el.textContent = 'O fundo não tem carteira gravada até essa data; mostrando a mais recente.'; return; }
+  const hf = (dash.data('hist_fundos').data || []).find((r) => r.fundo === jmFundo() && r.data === ef);
+  const xpSem = hf && hf.administrador === 'XP' && !((window.__dash && window.__dash.meta && window.__dash.meta.mauaReport || {}).data === ef);
+  el.textContent = (ef !== esc ? 'Sem carteira em ' + jmf.date(esc) + '; mostrando a de ' + jmf.date(ef) + '. ' : 'Mostrando a carteira de ' + jmf.date(ef) + '. ')
+    + (xpSem ? 'Fundo XP: taxa de MtM e marcação contra a curva só existem na data do relatório da Oliveira Trust. ' : '')
+    + 'Resultado em fundos usa o preço médio atual.';
+});
+
 /* por fundo */
 dash.draw('sel-fundo', (sel) => {
-  const d = dash.data('fundos');
+  const d = jmFD('fundos');
   sel.replaceChildren(...(d.status === 'ok' ? d.data : []).map((f) => new Option(f.fundo + ' · ' + f.administrador, f.fundo)));
   sel.value = jmFundo();
   sel.onchange = () => dash.setParams({fundo: sel.value});
 });
-dash.draw('f-pl', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.big(r.pl) : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
-dash.draw('f-data', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? 'carteira de ' + F.date(r.data_carteira) : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
-dash.draw('f-cota', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? 'R$ ' + F.cota(r.cota_gerencial).replace('+', '') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
-dash.draw('f-cota-of', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? (Math.abs(r.ajuste_cota_mensal) > 0 ? 'cota oficial R$ ' + F.cota(r.cota_oficial).replace('+', '') + ', atualizada no fechamento do mês' : 'igual à cota oficial') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
-dash.draw('f-cri', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.pct(r.pct_cri) + ' do PL' : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
-dash.draw('f-ncri', (el) => { const r = rowOf('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.n0.format(r.n_cris) + ' CRIs' : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-pl', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.big(r.pl) : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-data', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? 'carteira de ' + F.date(r.data_carteira) : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-cota', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? 'R$ ' + F.cota(r.cota_gerencial).replace('+', '') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-cota-of', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? (Math.abs(r.ajuste_cota_mensal) > 0 ? 'cota oficial R$ ' + F.cota(r.cota_oficial).replace('+', '') + ', atualizada no fechamento do mês' : 'igual à cota oficial') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-cri', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.pct(r.pct_cri) + ' do PL' : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
+dash.draw('f-ncri', (el) => { const r = rowOfF('fundos_view', 'fundo', jmFundo()); setText(el, r ? F.n0.format(r.n_cris) + ' CRIs' : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); });
 dash.draw('f-imp-cota', (el) => {
-  const r = rowOf('impacto_fundo', 'fundo', jmFundo());
+  const r = rowOfF('impacto_fundo', 'fundo', jmFundo());
   setText(el, r ? (r.n ? 'R$ ' + F.cota(r.impacto_cota) + ' por cota' : 'sem CRIs') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo());
 });
 dash.draw('f-imp', (el) => {
-  const r = rowOf('impacto_fundo', 'fundo', jmFundo());
+  const r = rowOfF('impacto_fundo', 'fundo', jmFundo());
   setText(el, r ? (r.n ? F.big(r.impacto) + ' no fundo, ' + F.pct(r.pct_cota, 2) + ' da cota' : 'o fundo não tem CRIs') : null); el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo());
 });
 dash.draw('f-res', (el) => {
-  const d = dash.data('pm_por_fundo');
+  const d = jmFD('pm_por_fundo');
   if (d.status !== 'ok') { setText(el, null); return; }
   const r = d.data.find((x) => x.fundo === jmFundo());
   setText(el, r ? F.big(r.liquido) : 'sem posições');
   if (r) el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo()); else delete el.dataset.where;
 });
 dash.draw('f-fecha', (el) => {
-  const r = rowOf('fundos_view', 'fundo', jmFundo());
+  const r = rowOfF('fundos_view', 'fundo', jmFundo());
   const fecha = r ? (Math.abs(r.diferenca) < 1 ? 'Soma das classes bate com o PL oficial da carteira.' : 'Diferença entre a soma das classes e o PL oficial: R$ ' + F.price(r.diferenca) + '.') : null;
   const aj = r && Math.abs(r.ajuste_cota_mensal) > 0 ? ' O administrador só incorpora o resultado do mês na cota oficial no fechamento: o patrimônio oficial é de ' + F.big(r.pl_oficial) + ', e o patrimônio mostrado aqui já inclui o resultado de ' + F.big(-r.ajuste_cota_mensal) + ' acumulado no mês até a data.' : '';
   setText(el, fecha == null ? null : fecha + aj);
   el.dataset.where = 'fundo=' + encodeURIComponent(jmFundo());
 });
 dash.draw('tb-comp-fundo', (tb) => {
-  const d = dash.data('composicao_view'); tb.replaceChildren();
+  const d = jmFD('composicao_view'); tb.replaceChildren();
   if (d.status !== 'ok') return;
   d.data.filter((c) => c.fundo === jmFundo()).sort((a, b) => b.valor - a.valor).forEach((c) => {
     const tr = document.createElement('tr'); tr.dataset.key = c.id;
@@ -1026,7 +1101,7 @@ dash.draw('tb-comp-fundo', (tb) => {
   });
 });
 dash.draw('tb-cris-fundo', (tb) => {
-  const d = dash.data('cris_view'); tb.replaceChildren();
+  const d = jmFD('cris_view'); tb.replaceChildren();
   if (d.status !== 'ok') return;
   const rows = d.data.filter((c) => c.fundo === jmFundo()).sort((a, b) => b.valor - a.valor);
   rows.forEach((c) => {
@@ -1037,7 +1112,7 @@ dash.draw('tb-cris-fundo', (tb) => {
   });
 });
 dash.draw('tb-pos-fundo', (tb) => {
-  const d = dash.data('carteira_fundo'); tb.replaceChildren();
+  const d = jmFD('carteira_fundo'); tb.replaceChildren();
   if (d.status !== 'ok') return;
   const ord = {'CRI': 0, 'Fundos imobiliários': 1, 'Imóveis': 2, 'Títulos públicos': 3, 'Derivativos': 4, 'Caixa': 5};
   d.data.filter((p) => p.fundo === jmFundo()).sort((a, b) => (ord[a.classe] ?? 9) - (ord[b.classe] ?? 9) || b.valor - a.valor).forEach((p) => {
